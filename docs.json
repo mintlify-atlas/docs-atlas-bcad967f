@@ -107,6 +107,7 @@
             "pages": [
               "api/tables/overview",
               "api/tables/sessions",
+              "api/tables/spaces",
               "api/customer/join-session",
               "api/customer/request-access"
             ]
@@ -140,6 +141,13 @@
             "pages": [
               "api/staff/overview",
               "api/reports/overview"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "api/settings/overview",
+              "api/uploads/overview"
             ]
           }
         ]

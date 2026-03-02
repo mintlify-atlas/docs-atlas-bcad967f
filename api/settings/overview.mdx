@@ -1,0 +1,482 @@
+---
+title: "Settings API"
+description: "Manage organization and branch settings including branding, tax rates, and feature toggles"
+---
+
+The Settings API allows you to configure organization-level and branch-level settings for your RestAI account.
+
+## Organization vs Branch Settings
+
+- **Organization Settings**: Apply globally across all branches (e.g., company name, logo)
+- **Branch Settings**: Specific to each location (e.g., address, tax rate, timezone)
+
+## Get Organization Settings
+
+<Card title="GET /api/settings/org" icon="building">
+  Retrieve current organization settings
+</Card>
+
+**Authentication Required:** Yes (Bearer token)
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/api/settings/org \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Restaurante La Buena Mesa",
+    "slug": "la-buena-mesa",
+    "logo_url": "https://example.com/logo.png",
+    "settings": {
+      "theme_color": "#FF6B35",
+      "enable_loyalty": true
+    },
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-03-01T14:30:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+```json
+// 404 Not Found
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Organizacion no encontrada"
+  }
+}
+```
+
+## Organization Object
+
+<ResponseField name="id" type="string (uuid)">
+  Unique organization identifier
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Organization name (2-255 characters)
+</ResponseField>
+
+<ResponseField name="slug" type="string">
+  URL-safe identifier (read-only after creation)
+</ResponseField>
+
+<ResponseField name="logo_url" type="string">
+  URL to organization logo image
+</ResponseField>
+
+<ResponseField name="settings" type="object">
+  Custom settings object for organization-wide configuration
+</ResponseField>
+
+<ResponseField name="created_at" type="string (datetime)">
+  Creation timestamp
+</ResponseField>
+
+<ResponseField name="updated_at" type="string (datetime)">
+  Last update timestamp
+</ResponseField>
+
+## Update Organization Settings
+
+<Card title="PATCH /api/settings/org" icon="pen-to-square">
+  Update organization settings (all fields optional)
+</Card>
+
+**Required Permission:** `org:update`
+
+**Body Parameters:**
+
+<ParamField body="name" type="string">
+  Organization name (2-255 characters)
+</ParamField>
+
+<ParamField body="logoUrl" type="string">
+  URL to organization logo (must be valid URL or null)
+</ParamField>
+
+<ParamField body="settings" type="object">
+  Custom settings object (arbitrary key-value pairs)
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/api/settings/org \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "La Buena Mesa - Central",
+    "logoUrl": "https://cdn.example.com/new-logo.png",
+    "settings": {
+      "theme_color": "#2E86AB",
+      "enable_loyalty": true,
+      "default_language": "es"
+    }
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "La Buena Mesa - Central",
+    "slug": "la-buena-mesa",
+    "logo_url": "https://cdn.example.com/new-logo.png",
+    "settings": {
+      "theme_color": "#2E86AB",
+      "enable_loyalty": true,
+      "default_language": "es"
+    },
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-03-02T09:15:00Z"
+  }
+}
+```
+
+## Get Branch Settings
+
+<Card title="GET /api/settings/branch" icon="store">
+  Retrieve current branch settings
+</Card>
+
+**Authentication Required:** Yes (Bearer token with branch context)
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/api/settings/branch \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Sede Miraflores",
+    "slug": "miraflores",
+    "address": "Av. Larco 1234, Miraflores, Lima",
+    "phone": "+51 1 234-5678",
+    "tax_rate": 1800,
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "settings": {
+      "inventory_enabled": true,
+      "waiter_table_assignment_enabled": false
+    },
+    "created_at": "2024-01-15T10:05:00Z",
+    "updated_at": "2024-03-01T16:20:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+```json
+// 400 Bad Request - No branch context
+{
+  "success": false,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Branch ID requerido"
+  }
+}
+
+// 404 Not Found
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Sede no encontrada"
+  }
+}
+```
+
+## Branch Object
+
+<ResponseField name="id" type="string (uuid)">
+  Unique branch identifier
+</ResponseField>
+
+<ResponseField name="organization_id" type="string (uuid)">
+  Parent organization ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Branch name (2-255 characters)
+</ResponseField>
+
+<ResponseField name="slug" type="string">
+  URL-safe identifier (read-only after creation)
+</ResponseField>
+
+<ResponseField name="address" type="string">
+  Physical address (max 500 characters)
+</ResponseField>
+
+<ResponseField name="phone" type="string">
+  Contact phone number (max 20 characters)
+</ResponseField>
+
+<ResponseField name="tax_rate" type="integer">
+  Tax rate in basis points (e.g., 1800 = 18%)
+</ResponseField>
+
+<ResponseField name="timezone" type="string">
+  IANA timezone identifier (e.g., "America/Lima")
+</ResponseField>
+
+<ResponseField name="currency" type="string">
+  ISO 4217 currency code (e.g., "PEN", "USD")
+</ResponseField>
+
+<ResponseField name="settings" type="object">
+  Branch-specific feature toggles and configuration
+</ResponseField>
+
+<ResponseField name="created_at" type="string (datetime)">
+  Creation timestamp
+</ResponseField>
+
+<ResponseField name="updated_at" type="string (datetime)">
+  Last update timestamp
+</ResponseField>
+
+## Update Branch Settings
+
+<Card title="PATCH /api/settings/branch" icon="pen-to-square">
+  Update branch settings (all fields optional)
+</Card>
+
+**Required Permission:** `settings:*`
+
+**Body Parameters:**
+
+<ParamField body="name" type="string">
+  Branch name (2-255 characters)
+</ParamField>
+
+<ParamField body="address" type="string">
+  Physical address (max 500 characters)
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Contact phone number (max 20 characters)
+</ParamField>
+
+<ParamField body="taxRate" type="integer">
+  Tax rate in basis points (0-10000, e.g., 1800 = 18%)
+</ParamField>
+
+<ParamField body="timezone" type="string">
+  IANA timezone identifier
+</ParamField>
+
+<ParamField body="currency" type="string">
+  ISO 4217 currency code (3 characters)
+</ParamField>
+
+<ParamField body="settings" type="object">
+  Custom settings object (arbitrary key-value pairs)
+</ParamField>
+
+<ParamField body="inventoryEnabled" type="boolean">
+  Enable inventory management for this branch
+</ParamField>
+
+<ParamField body="waiterTableAssignmentEnabled" type="boolean">
+  Enable waiter table assignment feature
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/api/settings/branch \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Sede Miraflores - Principal",
+    "address": "Av. Larco 1234, Miraflores, Lima 15074",
+    "phone": "+51 1 234-5679",
+    "taxRate": 1800,
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "inventoryEnabled": true,
+    "waiterTableAssignmentEnabled": true
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Sede Miraflores - Principal",
+    "slug": "miraflores",
+    "address": "Av. Larco 1234, Miraflores, Lima 15074",
+    "phone": "+51 1 234-5679",
+    "tax_rate": 1800,
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "settings": {
+      "inventory_enabled": true,
+      "waiter_table_assignment_enabled": true
+    },
+    "created_at": "2024-01-15T10:05:00Z",
+    "updated_at": "2024-03-02T10:30:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+```json
+// 400 Bad Request - No branch context
+{
+  "success": false,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Branch ID requerido"
+  }
+}
+```
+
+## Tax Rate Calculation
+
+The `tax_rate` field uses basis points (1/100th of a percent):
+
+- **1800** = 18% (Peru IGV)
+- **1600** = 16% (Mexico IVA)
+- **2100** = 21% (Argentina IVA)
+- **1900** = 19% (Chile IVA)
+
+**Formula:** `tax_rate / 10000 = decimal rate`
+
+Example:
+```javascript
+const taxRate = 1800; // from API
+const taxPercent = taxRate / 100; // 18%
+const taxDecimal = taxRate / 10000; // 0.18
+
+const subtotal = 10000; // 100.00 PEN in cents
+const taxAmount = Math.round(subtotal * taxDecimal); // 1800 (18.00 PEN)
+const total = subtotal + taxAmount; // 11800 (118.00 PEN)
+```
+
+## Feature Toggles
+
+### Inventory Management
+
+Control whether inventory tracking is enabled:
+
+```bash
+curl -X PATCH https://api.restai.com/v1/api/settings/branch \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "inventoryEnabled": true }'
+```
+
+When enabled, the `/api/inventory` endpoints become available.
+
+### Waiter Table Assignment
+
+Control whether waiters can be assigned to specific tables:
+
+```bash
+curl -X PATCH https://api.restai.com/v1/api/settings/branch \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "waiterTableAssignmentEnabled": true }'
+```
+
+When enabled, the `/api/tables/:id/assignments` endpoints become available.
+
+## Custom Settings
+
+Both organization and branch settings support arbitrary JSON objects in the `settings` field:
+
+```bash
+curl -X PATCH https://api.restai.com/v1/api/settings/branch \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "settings": {
+      "printer_ip": "192.168.1.100",
+      "auto_print_kitchen": true,
+      "receipt_footer": "¡Gracias por su visita!",
+      "payment_methods": ["cash", "card", "yape"],
+      "max_table_session_hours": 4
+    }
+  }'
+```
+
+<Note>
+  The `settings` object is merged with existing settings when you use `inventoryEnabled` or `waiterTableAssignmentEnabled`. If you provide a `settings` object directly, it will replace the entire settings object.
+</Note>
+
+## Best Practices
+
+1. **Tax Rates**: Always store tax rates in basis points to avoid floating-point precision issues
+2. **Timezones**: Use IANA timezone identifiers for consistent date/time handling across regions
+3. **Currency**: Use ISO 4217 codes and store monetary amounts in the smallest unit (cents/centimos)
+4. **Logo URLs**: Upload logos using the `/api/uploads` endpoint, then reference the returned URL
+5. **Feature Toggles**: Use `inventoryEnabled` and `waiterTableAssignmentEnabled` for first-class features; use `settings` object for custom configuration
+
+## Multi-Branch Organizations
+
+For organizations with multiple branches:
+
+```javascript
+// Organization-level settings (shared)
+{
+  "name": "La Buena Mesa",
+  "logoUrl": "https://cdn.example.com/logo.png",
+  "settings": {
+    "theme_color": "#FF6B35",
+    "enable_loyalty": true
+  }
+}
+
+// Branch-level settings (per location)
+[
+  {
+    "name": "Sede Miraflores",
+    "address": "Av. Larco 1234",
+    "taxRate": 1800,
+    "timezone": "America/Lima",
+    "currency": "PEN"
+  },
+  {
+    "name": "Sede San Isidro",
+    "address": "Av. Conquistadores 567",
+    "taxRate": 1800,
+    "timezone": "America/Lima",
+    "currency": "PEN"
+  }
+]
+```
+
+<Tip>
+  Keep branding and loyalty settings at the organization level, while keeping tax rates, addresses, and operational settings at the branch level.
+</Tip>
