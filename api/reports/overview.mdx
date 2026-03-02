@@ -1,0 +1,308 @@
+---
+title: Reports and Analytics API
+description: Access sales reports, dashboard metrics, and business analytics
+---
+
+The Reports API provides comprehensive business intelligence including sales reports, dashboard statistics, and top-selling item analytics.
+
+## Features
+
+- **Dashboard Metrics**: Real-time overview of today's performance
+- **Sales Reports**: Detailed sales analysis with daily breakdowns
+- **Payment Method Analysis**: Revenue distribution by payment type
+- **Top Items Report**: Best-selling menu items by quantity and revenue
+- **Date Range Filtering**: Flexible date-based reporting
+
+## Authentication
+
+Requires authentication and the `reports:read` permission.
+
+## Base URL
+
+```
+https://api.restai.app/v1/reports
+```
+
+## Dashboard Statistics
+
+Get real-time metrics for today's performance.
+
+### Endpoint
+
+```
+GET /reports/dashboard
+```
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="totalOrders" type="number">
+    Number of orders today
+  </ResponseField>
+  
+  <ResponseField name="totalRevenue" type="number">
+    Revenue today in cents
+  </ResponseField>
+  
+  <ResponseField name="averageOrderValue" type="number">
+    Average order value in cents
+  </ResponseField>
+  
+  <ResponseField name="activeOrders" type="number">
+    Orders currently in progress (pending, confirmed, preparing, ready)
+  </ResponseField>
+  
+  <ResponseField name="occupiedTables" type="number">
+    Number of occupied tables
+  </ResponseField>
+  
+  <ResponseField name="totalTables" type="number">
+    Total tables in branch
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/reports/dashboard \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalOrders": 45,
+    "totalRevenue": 125000,
+    "averageOrderValue": 2778,
+    "activeOrders": 8,
+    "occupiedTables": 12,
+    "totalTables": 20
+  }
+}
+```
+
+---
+
+## Sales Report
+
+Get detailed sales analysis with daily breakdown and payment method distribution.
+
+### Endpoint
+
+```
+GET /reports/sales
+```
+
+### Query Parameters
+
+<ParamField query="startDate" type="string" required>
+  Start date in ISO 8601 format (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="endDate" type="string" required>
+  End date in ISO 8601 format (YYYY-MM-DD)
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="totalOrders" type="number">
+    Total completed orders in period
+  </ResponseField>
+  
+  <ResponseField name="totalRevenue" type="number">
+    Total revenue in cents
+  </ResponseField>
+  
+  <ResponseField name="totalTax" type="number">
+    Total tax collected in cents
+  </ResponseField>
+  
+  <ResponseField name="totalDiscount" type="number">
+    Total discounts given in cents
+  </ResponseField>
+  
+  <ResponseField name="days" type="array">
+    Daily breakdown
+    <ResponseField name="date" type="string">
+      Date (YYYY-MM-DD)
+    </ResponseField>
+    <ResponseField name="orders" type="number">
+      Orders for this day
+    </ResponseField>
+    <ResponseField name="revenue" type="number">
+      Revenue for this day in cents
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="paymentMethods" type="array">
+    Payment method distribution (percentages)
+    <ResponseField name="name" type="string">
+      Payment method name
+    </ResponseField>
+    <ResponseField name="value" type="number">
+      Percentage of total revenue (0-100)
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl "https://api.restai.app/v1/reports/sales?startDate=2026-03-01&endDate=2026-03-07" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalOrders": 234,
+    "totalRevenue": 567890,
+    "totalTax": 87234,
+    "totalDiscount": 12340,
+    "days": [
+      {
+        "date": "2026-03-01",
+        "orders": 35,
+        "revenue": 89000
+      },
+      {
+        "date": "2026-03-02",
+        "orders": 42,
+        "revenue": 95000
+      }
+    ],
+    "paymentMethods": [
+      {
+        "name": "cash",
+        "value": 45
+      },
+      {
+        "name": "card",
+        "value": 35
+      },
+      {
+        "name": "yape",
+        "value": 20
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Top Selling Items
+
+Get the best-selling menu items ranked by quantity or revenue.
+
+### Endpoint
+
+```
+GET /reports/top-items
+```
+
+### Query Parameters
+
+<ParamField query="startDate" type="string" required>
+  Start date in ISO 8601 format (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="endDate" type="string" required>
+  End date in ISO 8601 format (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="limit" type="number" default="10">
+  Number of items to return (1-50)
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of top items (ordered by quantity sold)
+  <ResponseField name="name" type="string">
+    Menu item name
+  </ResponseField>
+  <ResponseField name="totalQuantity" type="number">
+    Total units sold
+  </ResponseField>
+  <ResponseField name="totalRevenue" type="number">
+    Total revenue from this item in cents
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl "https://api.restai.app/v1/reports/top-items?startDate=2026-03-01&endDate=2026-03-07&limit=5" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "name": "Hamburguesa Clásica",
+      "totalQuantity": 87,
+      "totalRevenue": 34800
+    },
+    {
+      "name": "Pizza Margarita",
+      "totalQuantity": 65,
+      "totalRevenue": 32500
+    },
+    {
+      "name": "Lomo Saltado",
+      "totalQuantity": 54,
+      "totalRevenue": 37800
+    },
+    {
+      "name": "Ceviche",
+      "totalQuantity": 48,
+      "totalRevenue": 28800
+    },
+    {
+      "name": "Tacos al Pastor",
+      "totalQuantity": 45,
+      "totalRevenue": 18000
+    }
+  ]
+}
+```
+
+---
+
+## Use Cases
+
+### Daily Operations Dashboard
+Use `/reports/dashboard` to display real-time metrics on your POS dashboard showing today's performance.
+
+### Weekly Sales Review
+Use `/reports/sales` with a 7-day range to analyze weekly trends and payment method preferences.
+
+### Menu Optimization
+Use `/reports/top-items` to identify best-sellers and underperforming items for menu planning.
+
+### Monthly Reporting
+Generate month-over-month comparisons by calling `/reports/sales` with different date ranges.

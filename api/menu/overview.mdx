@@ -1,0 +1,258 @@
+---
+title: "Menu API"
+description: "Manage menus, categories, items, and modifiers for your restaurant. Build rich, customizable menus with pricing, images, and availability controls."
+---
+
+## Overview
+
+The Menu API provides comprehensive endpoints for managing your restaurant's menu structure. The menu system is hierarchical:
+
+```
+Branch
+  └── Categories
+        └── Menu Items
+              └── Modifier Groups
+                    └── Modifiers
+```
+
+## Base URL
+
+```
+https://api.restai.com/v1/menu
+```
+
+## Authentication
+
+All menu endpoints require:
+- Bearer token authentication
+- Tenant middleware (organization scoping)
+- Branch context (specified via header or token)
+
+```bash
+Authorization: Bearer <your_token>
+```
+
+## Permissions
+
+- `menu:read` - View menu items, categories, and modifiers
+- `menu:create` - Create new menu items, categories, and modifiers
+- `menu:update` - Modify existing menu items
+- `menu:delete` - Remove menu items, categories, and modifiers
+
+## Menu Structure
+
+### Categories
+
+Categories organize menu items into logical groups (e.g., "Appetizers", "Main Dishes", "Desserts").
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Category name (1-255 characters)
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Category description (max 500 characters)
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  Category image URL
+</ResponseField>
+
+<ResponseField name="sort_order" type="integer">
+  Display order (default: 0)
+</ResponseField>
+
+<ResponseField name="is_active" type="boolean">
+  Whether category is visible to customers
+</ResponseField>
+
+### Menu Items
+
+Individual dishes or products available for order.
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier
+</ResponseField>
+
+<ResponseField name="category_id" type="string (uuid)">
+  Parent category ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Item name (1-255 characters)
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Item description (max 1000 characters)
+</ResponseField>
+
+<ResponseField name="price" type="integer">
+  Price in cents (e.g., 2500 = S/. 25.00)
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  Item image URL
+</ResponseField>
+
+<ResponseField name="is_available" type="boolean">
+  Current availability status
+</ResponseField>
+
+<ResponseField name="preparation_time_min" type="integer">
+  Estimated preparation time in minutes (1-120)
+</ResponseField>
+
+### Modifier Groups
+
+Groups of modifiers that can be applied to menu items (e.g., "Protein Choice", "Extras").
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Group name (1-255 characters)
+</ResponseField>
+
+<ResponseField name="min_selections" type="integer">
+  Minimum required selections (default: 0)
+</ResponseField>
+
+<ResponseField name="max_selections" type="integer">
+  Maximum allowed selections (default: 1)
+</ResponseField>
+
+<ResponseField name="is_required" type="boolean">
+  Whether customer must select from this group
+</ResponseField>
+
+### Modifiers
+
+Individual options within a modifier group (e.g., "Chicken +S/. 5", "Extra Cheese +S/. 3").
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier
+</ResponseField>
+
+<ResponseField name="group_id" type="string (uuid)">
+  Parent modifier group ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Modifier name (1-255 characters)
+</ResponseField>
+
+<ResponseField name="price" type="integer">
+  Additional price in cents (default: 0)
+</ResponseField>
+
+<ResponseField name="is_available" type="boolean">
+  Current availability status
+</ResponseField>
+
+## Price Format
+
+All prices in the API are stored as **integers in cents** to avoid floating-point precision issues:
+
+- S/. 25.00 = 2500
+- S/. 12.50 = 1250
+- S/. 0.50 = 50
+
+<Note>
+  Always multiply decimal prices by 100 when sending to the API, and divide by 100 when displaying to users.
+</Note>
+
+## Example Menu Structure
+
+```json
+{
+  "category": {
+    "id": "cat-123",
+    "name": "Burgers",
+    "sort_order": 1,
+    "is_active": true
+  },
+  "item": {
+    "id": "item-456",
+    "category_id": "cat-123",
+    "name": "Classic Burger",
+    "price": 2500,
+    "is_available": true,
+    "preparation_time_min": 15
+  },
+  "modifier_group": {
+    "id": "group-789",
+    "name": "Choose Your Protein",
+    "min_selections": 1,
+    "max_selections": 1,
+    "is_required": true
+  },
+  "modifiers": [
+    {
+      "id": "mod-001",
+      "group_id": "group-789",
+      "name": "Beef",
+      "price": 0
+    },
+    {
+      "id": "mod-002",
+      "group_id": "group-789",
+      "name": "Chicken",
+      "price": 200
+    }
+  ]
+}
+```
+
+## Quick Start
+
+1. **Create Categories**: Organize your menu into logical sections
+2. **Add Menu Items**: Create items within each category
+3. **Define Modifier Groups**: Set up customization options
+4. **Add Modifiers**: Populate groups with specific choices
+5. **Link to Items**: Associate modifier groups with menu items
+
+## Common Workflows
+
+<CardGroup cols={2}>
+  <Card title="Categories" icon="folder" href="/api/menu/categories">
+    Manage menu categories
+  </Card>
+  <Card title="Menu Items" icon="utensils" href="/api/menu/items">
+    Create and update dishes
+  </Card>
+  <Card title="Modifiers" icon="sliders" href="/api/menu/modifiers">
+    Configure item customizations
+  </Card>
+</CardGroup>
+
+## API Endpoints
+
+### Categories
+- `GET /menu/categories` - List all categories
+- `POST /menu/categories` - Create category
+- `PATCH /menu/categories/:id` - Update category
+- `DELETE /menu/categories/:id` - Delete category
+
+### Menu Items
+- `GET /menu/items` - List items (optionally filter by category)
+- `POST /menu/items` - Create item
+- `PATCH /menu/items/:id` - Update item
+- `DELETE /menu/items/:id` - Delete item
+- `GET /menu/items/:id/modifier-groups` - Get item's modifier groups
+- `POST /menu/items/:id/modifier-groups` - Link modifier group to item
+- `DELETE /menu/items/:id/modifier-groups/:groupId` - Unlink group
+
+### Modifier Groups
+- `GET /menu/modifier-groups` - List all groups with modifiers
+- `POST /menu/modifier-groups` - Create group
+- `PATCH /menu/modifier-groups/:id` - Update group
+- `DELETE /menu/modifier-groups/:id` - Delete group
+
+### Modifiers
+- `POST /menu/modifiers` - Create modifier
+- `PATCH /menu/modifiers/:id` - Update modifier
+- `DELETE /menu/modifiers/:id` - Delete modifier

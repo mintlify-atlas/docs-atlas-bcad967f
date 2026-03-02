@@ -1,0 +1,397 @@
+---
+title: Payment Processing
+description: Create payments, retrieve payment details, and generate payment summaries
+---
+
+## Create Payment
+
+Process a payment for an order. Supports partial payments where multiple payments can be made against a single order.
+
+### Endpoint
+
+```
+POST /payments
+```
+
+### Request Body
+
+<ParamField body="orderId" type="string" required>
+  UUID of the order to pay
+</ParamField>
+
+<ParamField body="method" type="string" required>
+  Payment method. Options: `cash`, `card`, `yape`, `plin`, `transfer`, `other`
+</ParamField>
+
+<ParamField body="amount" type="number" required>
+  Payment amount in cents (minimum: 1)
+</ParamField>
+
+<ParamField body="reference" type="string">
+  Payment reference or transaction ID (max 255 characters)
+</ParamField>
+
+<ParamField body="tip" type="number" default="0">
+  Tip amount in cents (minimum: 0)
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the payment was processed successfully
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="id" type="string">
+    Payment UUID
+  </ResponseField>
+  
+  <ResponseField name="order_id" type="string">
+    Order UUID
+  </ResponseField>
+  
+  <ResponseField name="organization_id" type="string">
+    Organization UUID
+  </ResponseField>
+  
+  <ResponseField name="branch_id" type="string">
+    Branch UUID
+  </ResponseField>
+  
+  <ResponseField name="method" type="string">
+    Payment method used
+  </ResponseField>
+  
+  <ResponseField name="amount" type="number">
+    Payment amount in cents
+  </ResponseField>
+  
+  <ResponseField name="reference" type="string">
+    Payment reference
+  </ResponseField>
+  
+  <ResponseField name="tip" type="number">
+    Tip amount in cents
+  </ResponseField>
+  
+  <ResponseField name="status" type="string">
+    Payment status (always "completed")
+  </ResponseField>
+  
+  <ResponseField name="created_at" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+  
+  <ResponseField name="order_number" type="string">
+    Human-readable order number
+  </ResponseField>
+  
+  <ResponseField name="order_total" type="number">
+    Total order amount
+  </ResponseField>
+  
+  <ResponseField name="total_paid" type="number">
+    Total amount paid so far including this payment
+  </ResponseField>
+  
+  <ResponseField name="remaining" type="number">
+    Remaining balance on the order
+  </ResponseField>
+  
+  <ResponseField name="fully_paid" type="boolean">
+    Whether the order is now fully paid
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/payments \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "method": "cash",
+    "amount": 5000,
+    "tip": 500
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "660e8400-e29b-41d4-a716-446655440000",
+    "order_id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "770e8400-e29b-41d4-a716-446655440000",
+    "branch_id": "880e8400-e29b-41d4-a716-446655440000",
+    "method": "cash",
+    "amount": 5000,
+    "reference": null,
+    "tip": 500,
+    "status": "completed",
+    "created_at": "2026-03-02T10:30:00Z",
+    "order_number": "ORD-1234",
+    "order_total": 5000,
+    "total_paid": 5000,
+    "remaining": 0,
+    "fully_paid": true
+  }
+}
+```
+
+---
+
+## List Payments
+
+Retrieve payments for the current branch with optional filtering.
+
+### Endpoint
+
+```
+GET /payments
+```
+
+### Query Parameters
+
+<ParamField query="method" type="string">
+  Filter by payment method: `cash`, `card`, `yape`, `plin`, `transfer`, `other`
+</ParamField>
+
+<ParamField query="startDate" type="string">
+  Filter payments created after this ISO 8601 date
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  Filter payments created before this ISO 8601 date
+</ParamField>
+
+### Response
+
+Returns an array of up to 100 payments ordered by creation date (newest first).
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/payments?method=cash&startDate=2026-03-01 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Payment Details
+
+Retrieve detailed information about a specific payment including order context.
+
+### Endpoint
+
+```
+GET /payments/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Payment UUID
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="id" type="string">
+    Payment UUID
+  </ResponseField>
+  
+  <ResponseField name="order_id" type="string">
+    Order UUID
+  </ResponseField>
+  
+  <ResponseField name="method" type="string">
+    Payment method
+  </ResponseField>
+  
+  <ResponseField name="amount" type="number">
+    Amount in cents
+  </ResponseField>
+  
+  <ResponseField name="reference" type="string">
+    Payment reference
+  </ResponseField>
+  
+  <ResponseField name="tip" type="number">
+    Tip amount
+  </ResponseField>
+  
+  <ResponseField name="status" type="string">
+    Payment status
+  </ResponseField>
+  
+  <ResponseField name="created_at" type="string">
+    Creation timestamp
+  </ResponseField>
+  
+  <ResponseField name="order_number" type="string">
+    Order number
+  </ResponseField>
+  
+  <ResponseField name="order_total" type="number">
+    Order total amount
+  </ResponseField>
+  
+  <ResponseField name="order_status" type="string">
+    Current order status
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/payments/660e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Daily Payment Summary
+
+Get aggregated payment statistics for the current day, broken down by payment method.
+
+### Endpoint
+
+```
+GET /payments/summary
+```
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="byMethod" type="array">
+    Payment totals grouped by method
+    <ResponseField name="method" type="string">
+      Payment method name
+    </ResponseField>
+    <ResponseField name="total" type="number">
+      Total amount for this method
+    </ResponseField>
+    <ResponseField name="count" type="number">
+      Number of payments
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="grandTotal" type="number">
+    Total payment amount for the day
+  </ResponseField>
+  
+  <ResponseField name="tipTotal" type="number">
+    Total tips received
+  </ResponseField>
+  
+  <ResponseField name="totalCount" type="number">
+    Total number of payments
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/payments/summary \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "byMethod": [
+      {
+        "method": "cash",
+        "total": 15000,
+        "count": 5
+      },
+      {
+        "method": "card",
+        "total": 8000,
+        "count": 3
+      },
+      {
+        "method": "yape",
+        "total": 4500,
+        "count": 2
+      }
+    ],
+    "grandTotal": 27500,
+    "tipTotal": 2000,
+    "totalCount": 10
+  }
+}
+```
+
+---
+
+## Get Unpaid Orders
+
+Retrieve orders that have outstanding balances, useful for payment selection dialogs.
+
+### Endpoint
+
+```
+GET /payments/unpaid-orders
+```
+
+### Response
+
+Returns the 50 most recent orders with partial or no payment.
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of unpaid orders
+  <ResponseField name="id" type="string">
+    Order UUID
+  </ResponseField>
+  <ResponseField name="order_number" type="string">
+    Order number
+  </ResponseField>
+  <ResponseField name="customer_name" type="string">
+    Customer name
+  </ResponseField>
+  <ResponseField name="total" type="number">
+    Order total
+  </ResponseField>
+  <ResponseField name="total_paid" type="number">
+    Amount paid so far
+  </ResponseField>
+  <ResponseField name="remaining" type="number">
+    Outstanding balance
+  </ResponseField>
+  <ResponseField name="status" type="string">
+    Order status
+  </ResponseField>
+  <ResponseField name="table_number" type="number">
+    Table number if dine-in
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Order creation time
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/payments/unpaid-orders \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```

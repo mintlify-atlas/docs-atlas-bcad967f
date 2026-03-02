@@ -1,0 +1,247 @@
+---
+title: Update Order Status
+description: Update the status of an existing order following the allowed workflow transitions
+---
+
+<RequestExample>
+```bash cURL
+curl -X PATCH https://api.restai.com/api/orders/550e8400-e29b-41d4-a716-446655440000/status \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "preparing"
+  }'
+```
+</RequestExample>
+
+## PATCH /api/orders/:id/status
+
+Updates an order's status. Status transitions must follow the defined workflow.
+
+### Authentication
+
+Requires `orders:update` permission (waiter, cashier, branch_manager, org_admin).
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the order to update
+</ParamField>
+
+### Request Body
+
+<ParamField body="status" type="string" required>
+  New status for the order. Must be a valid transition from the current status.
+  
+  Options: `pending`, `confirmed`, `preparing`, `ready`, `served`, `completed`, `cancelled`
+</ParamField>
+
+### Allowed Status Transitions
+
+Orders can only transition to specific statuses based on their current state:
+
+| Current Status | Allowed Next Statuses |
+|----------------|----------------------|
+| `pending` | `confirmed`, `preparing`, `cancelled` |
+| `confirmed` | `preparing`, `cancelled` |
+| `preparing` | `ready`, `cancelled` |
+| `ready` | `served` |
+| `served` | `completed` |
+| `completed` | (terminal state) |
+| `cancelled` | (terminal state) |
+
+<Note>
+Attempting an invalid transition will return a 400 error.
+</Note>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The updated order object
+  
+  <Expandable title="Order Object">
+    <ResponseField name="id" type="string">
+      Order UUID
+    </ResponseField>
+    
+    <ResponseField name="organization_id" type="string">
+      Organization UUID
+    </ResponseField>
+    
+    <ResponseField name="branch_id" type="string">
+      Branch UUID
+    </ResponseField>
+    
+    <ResponseField name="table_session_id" type="string">
+      Table session UUID (null for non-table orders)
+    </ResponseField>
+    
+    <ResponseField name="customer_id" type="string">
+      Customer UUID (null for guest orders)
+    </ResponseField>
+    
+    <ResponseField name="order_number" type="string">
+      Human-readable order number
+    </ResponseField>
+    
+    <ResponseField name="type" type="string">
+      Order type: `dine_in`, `takeout`, or `delivery`
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Updated order status
+    </ResponseField>
+    
+    <ResponseField name="customer_name" type="string">
+      Customer's name
+    </ResponseField>
+    
+    <ResponseField name="subtotal" type="integer">
+      Subtotal in cents
+    </ResponseField>
+    
+    <ResponseField name="tax" type="integer">
+      Tax amount in cents
+    </ResponseField>
+    
+    <ResponseField name="discount" type="integer">
+      Discount amount in cents
+    </ResponseField>
+    
+    <ResponseField name="total" type="integer">
+      Total amount in cents
+    </ResponseField>
+    
+    <ResponseField name="notes" type="string">
+      Order notes
+    </ResponseField>
+    
+    <ResponseField name="inventory_deducted" type="boolean">
+      Whether inventory has been deducted
+    </ResponseField>
+    
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of creation
+    </ResponseField>
+    
+    <ResponseField name="updated_at" type="string">
+      ISO 8601 timestamp of last update
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Error Responses
+
+<ResponseField name="success" type="boolean">
+  `false` when an error occurs
+</ResponseField>
+
+<ResponseField name="error" type="object">
+  Error details
+  
+  <Expandable title="Error Object">
+    <ResponseField name="code" type="string">
+      Error code: `BAD_REQUEST`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`
+    </ResponseField>
+    
+    <ResponseField name="message" type="string">
+      Human-readable error message
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "branch_id": "789e4567-e89b-12d3-a456-426614174111",
+    "table_session_id": null,
+    "customer_id": null,
+    "order_number": "ORD-00042",
+    "type": "dine_in",
+    "status": "preparing",
+    "customer_name": "John Doe",
+    "subtotal": 3200,
+    "tax": 576,
+    "discount": 0,
+    "total": 3776,
+    "notes": "Extra napkins please",
+    "inventory_deducted": false,
+    "created_at": "2024-01-15T14:30:00.000Z",
+    "updated_at": "2024-01-15T14:35:00.000Z"
+  }
+}
+```
+
+### Error Example - Invalid Transition
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "No se puede cambiar de \"completed\" a \"preparing\""
+  }
+}
+```
+
+## Completed Status Side Effects
+
+When an order is transitioned to `completed` status, the following side effects occur:
+
+<Steps>
+  <Step title="Loyalty Points">
+    If the order has an associated customer, loyalty points are awarded based on the order total
+  </Step>
+  
+  <Step title="Inventory Deduction">
+    If inventory management is enabled and `inventory_deducted` is false, ingredient stock is automatically deducted
+  </Step>
+</Steps>
+
+<Warning>
+Once an order is marked as `completed` or `cancelled`, it cannot be changed to any other status.
+</Warning>
+
+## WebSocket Notification
+
+When order status is updated, WebSocket events are broadcast to:
+
+- `branch:{branchId}` - All branch staff
+- `branch:{branchId}:kitchen` - Kitchen displays
+- `session:{sessionId}` - Customer apps (if order has a table session)
+
+```json
+{
+  "type": "order:updated",
+  "payload": {
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "orderNumber": "ORD-00042",
+    "status": "preparing"
+  },
+  "timestamp": 1705330500000
+}
+```
+
+## Related Endpoints
+
+<Card title="Kitchen Management" icon="list-check" href="/api/kitchen/overview">
+  Update individual order item status (used by kitchen staff)
+</Card>
+
+## Notes
+
+<Note>
+- Status transitions are validated server-side based on `ORDER_STATUS_TRANSITIONS`
+- Updating to `completed` triggers loyalty points calculation and inventory deduction
+- Kitchen staff typically use item-level status updates rather than full order status changes
+- The `updated_at` timestamp is automatically set to the current time
+</Note>

@@ -1,0 +1,362 @@
+---
+title: Inventory Item Management
+description: Create, update, and track inventory items and stock movements
+---
+
+## Create Inventory Item
+
+Add a new item to your inventory.
+
+### Endpoint
+
+```
+POST /inventory/items
+```
+
+### Request Body
+
+<ParamField body="name" type="string" required>
+  Item name (1-255 characters)
+</ParamField>
+
+<ParamField body="unit" type="string" required>
+  Unit of measurement (1-50 characters). Examples: "kg", "L", "unidades", "cajas"
+</ParamField>
+
+<ParamField body="currentStock" type="number" default="0">
+  Initial stock level (minimum: 0)
+</ParamField>
+
+<ParamField body="minStock" type="number" default="0">
+  Minimum stock threshold for alerts (minimum: 0)
+</ParamField>
+
+<ParamField body="costPerUnit" type="number" default="0">
+  Cost per unit in cents (minimum: 0)
+</ParamField>
+
+<ParamField body="categoryId" type="string">
+  UUID of inventory category (optional)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/inventory/items \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Tomate",
+    "unit": "kg",
+    "currentStock": 50,
+    "minStock": 10,
+    "costPerUnit": 350
+  }'
+```
+
+---
+
+## List Inventory Items
+
+Get all inventory items for the current branch.
+
+### Endpoint
+
+```
+GET /inventory/items
+```
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of inventory items
+  <ResponseField name="id" type="string">
+    Item UUID
+  </ResponseField>
+  <ResponseField name="branch_id" type="string">
+    Branch UUID
+  </ResponseField>
+  <ResponseField name="organization_id" type="string">
+    Organization UUID
+  </ResponseField>
+  <ResponseField name="category_id" type="string">
+    Category UUID (nullable)
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Item name
+  </ResponseField>
+  <ResponseField name="unit" type="string">
+    Unit of measurement
+  </ResponseField>
+  <ResponseField name="current_stock" type="string">
+    Current stock level (decimal string)
+  </ResponseField>
+  <ResponseField name="min_stock" type="string">
+    Minimum stock threshold (decimal string)
+  </ResponseField>
+  <ResponseField name="cost_per_unit" type="number">
+    Cost per unit in cents
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Creation timestamp
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/inventory/items \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Update Inventory Item
+
+Update item details (not stock levels - use movements for that).
+
+### Endpoint
+
+```
+PATCH /inventory/items/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Item UUID
+</ParamField>
+
+### Request Body
+
+All fields are optional:
+
+<ParamField body="name" type="string">
+  Item name (1-255 characters)
+</ParamField>
+
+<ParamField body="unit" type="string">
+  Unit of measurement (1-50 characters)
+</ParamField>
+
+<ParamField body="minStock" type="number">
+  Minimum stock threshold
+</ParamField>
+
+<ParamField body="costPerUnit" type="number">
+  Cost per unit in cents
+</ParamField>
+
+<ParamField body="categoryId" type="string">
+  Category UUID (nullable)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.restai.app/v1/inventory/items/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "minStock": 15,
+    "costPerUnit": 400
+  }'
+```
+
+---
+
+## Record Stock Movement
+
+Create a movement to adjust stock levels.
+
+### Endpoint
+
+```
+POST /inventory/movements
+```
+
+### Request Body
+
+<ParamField body="itemId" type="string" required>
+  UUID of the inventory item
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  Movement type: `purchase`, `consumption`, `waste`, or `adjustment`
+</ParamField>
+
+<ParamField body="quantity" type="number" required>
+  Quantity to add (positive) or subtract (negative)
+</ParamField>
+
+<ParamField body="reference" type="string">
+  Reference number or description (max 255 characters)
+</ParamField>
+
+<ParamField body="notes" type="string">
+  Additional notes (max 500 characters)
+</ParamField>
+
+### Response
+
+Returns the created movement record.
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/inventory/movements \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "itemId": "550e8400-e29b-41d4-a716-446655440000",
+    "type": "purchase",
+    "quantity": 25,
+    "reference": "INV-2024-001",
+    "notes": "Compra mensual"
+  }'
+```
+
+---
+
+## Get Movement History
+
+Retrieve stock movement history.
+
+### Endpoint
+
+```
+GET /inventory/movements
+```
+
+### Query Parameters
+
+<ParamField query="itemId" type="string">
+  Filter movements for a specific item UUID
+</ParamField>
+
+### Response
+
+Returns up to 50 most recent movements.
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of movements
+  <ResponseField name="id" type="string">
+    Movement UUID
+  </ResponseField>
+  <ResponseField name="item_id" type="string">
+    Item UUID
+  </ResponseField>
+  <ResponseField name="item_name" type="string">
+    Item name
+  </ResponseField>
+  <ResponseField name="type" type="string">
+    Movement type
+  </ResponseField>
+  <ResponseField name="quantity" type="string">
+    Quantity changed (decimal string)
+  </ResponseField>
+  <ResponseField name="reference" type="string">
+    Reference
+  </ResponseField>
+  <ResponseField name="notes" type="string">
+    Notes
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Movement timestamp
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/inventory/movements?itemId=550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Low Stock Alerts
+
+Retrieve items where current stock is below minimum threshold.
+
+### Endpoint
+
+```
+GET /inventory/alerts
+```
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of items with low stock
+  <ResponseField name="id" type="string">
+    Item UUID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Item name
+  </ResponseField>
+  <ResponseField name="unit" type="string">
+    Unit of measurement
+  </ResponseField>
+  <ResponseField name="current_stock" type="string">
+    Current stock level
+  </ResponseField>
+  <ResponseField name="min_stock" type="string">
+    Minimum stock threshold
+  </ResponseField>
+  <ResponseField name="cost_per_unit" type="number">
+    Cost per unit
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/inventory/alerts \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Manage Categories
+
+### List Categories
+
+```
+GET /inventory/categories
+```
+
+Returns all inventory categories for the branch.
+
+### Create Category
+
+```
+POST /inventory/categories
+```
+
+**Request Body:**
+
+<ParamField body="name" type="string" required>
+  Category name (1-255 characters)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/inventory/categories \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Vegetales"}'
+```

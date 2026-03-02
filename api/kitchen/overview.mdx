@@ -1,0 +1,404 @@
+---
+title: Kitchen API
+description: Kitchen display endpoints and real-time order updates via WebSocket
+---
+
+The Kitchen API provides endpoints specifically designed for kitchen display systems (KDS). It allows kitchen staff to view active orders and update item preparation status in real-time.
+
+## Overview
+
+Kitchen displays show orders that need to be prepared and allow staff to mark items as they progress through preparation. The system uses WebSocket connections for real-time updates, ensuring all displays stay synchronized.
+
+## Authentication
+
+All endpoints require authentication using a Bearer token:
+
+```bash
+Authorization: Bearer YOUR_ACCESS_TOKEN
+```
+
+### Permissions
+
+Kitchen staff need the following permissions:
+- `orders:read` - View active orders
+- `orders:update_item_status` - Update individual item status
+
+## Base URL
+
+```
+https://api.restai.com/api/kitchen
+```
+
+## Endpoints
+
+### GET /orders
+
+Retrieve active orders for the kitchen display. By default, returns orders in `pending`, `confirmed`, `preparing`, and `ready` statuses.
+
+<RequestExample>
+```bash cURL
+curl -X GET "https://api.restai.com/api/kitchen/orders?status=preparing" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
+</RequestExample>
+
+#### Query Parameters
+
+<ParamField query="status" type="string">
+  Filter by specific status. Options: `pending`, `confirmed`, `preparing`, `ready`
+  
+  If omitted, returns orders with any active status.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of orders with their items
+  
+  <Expandable title="Order Object">
+    <ResponseField name="id" type="string">
+      Order UUID
+    </ResponseField>
+    
+    <ResponseField name="order_number" type="string">
+      Human-readable order number
+    </ResponseField>
+    
+    <ResponseField name="type" type="string">
+      Order type: `dine_in`, `takeout`, or `delivery`
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Current order status
+    </ResponseField>
+    
+    <ResponseField name="customer_name" type="string">
+      Customer's name (if provided)
+    </ResponseField>
+    
+    <ResponseField name="notes" type="string">
+      Special instructions for the entire order
+    </ResponseField>
+    
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of when order was created
+    </ResponseField>
+    
+    <ResponseField name="items" type="array">
+      Array of order items to prepare
+      
+      <Expandable title="Order Item Object">
+        <ResponseField name="id" type="string">
+          Item UUID
+        </ResponseField>
+        
+        <ResponseField name="name" type="string">
+          Item name
+        </ResponseField>
+        
+        <ResponseField name="quantity" type="integer">
+          Quantity to prepare
+        </ResponseField>
+        
+        <ResponseField name="status" type="string">
+          Item status: `pending`, `preparing`, `ready`, `served`, or `cancelled`
+        </ResponseField>
+        
+        <ResponseField name="notes" type="string">
+          Item-specific preparation notes
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example Response
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "order_number": "ORD-00042",
+      "type": "dine_in",
+      "status": "preparing",
+      "customer_name": "John Doe",
+      "notes": "Extra napkins please",
+      "created_at": "2024-01-15T14:30:00.000Z",
+      "items": [
+        {
+          "id": "660e8400-e29b-41d4-a716-446655440001",
+          "name": "Cheeseburger",
+          "quantity": 2,
+          "status": "preparing",
+          "notes": "No onions"
+        },
+        {
+          "id": "770e8400-e29b-41d4-a716-446655440002",
+          "name": "French Fries",
+          "quantity": 1,
+          "status": "pending",
+          "notes": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+### PATCH /items/:id/status
+
+Update the preparation status of a specific order item. This is the primary action for kitchen staff as items move through preparation.
+
+<RequestExample>
+```bash cURL
+curl -X PATCH https://api.restai.com/api/kitchen/items/660e8400-e29b-41d4-a716-446655440001/status \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "ready"
+  }'
+```
+</RequestExample>
+
+#### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the order item to update
+</ParamField>
+
+#### Request Body
+
+<ParamField body="status" type="string" required>
+  New item status. Must be a valid transition.
+  
+  Options: `pending`, `preparing`, `ready`, `served`
+</ParamField>
+
+#### Item Status Workflow
+
+| Current Status | Allowed Next Status |
+|----------------|--------------------|
+| `pending` | `preparing` |
+| `preparing` | `ready` |
+| `ready` | `served` |
+| `served` | (terminal state) |
+
+<Note>
+Kitchen staff typically only move items from `pending` → `preparing` → `ready`. Waiters mark items as `served`.
+</Note>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The updated order item
+  
+  <Expandable title="Order Item Object">
+    <ResponseField name="id" type="string">
+      Item UUID
+    </ResponseField>
+    
+    <ResponseField name="order_id" type="string">
+      Parent order UUID
+    </ResponseField>
+    
+    <ResponseField name="menu_item_id" type="string">
+      Menu item UUID
+    </ResponseField>
+    
+    <ResponseField name="name" type="string">
+      Item name
+    </ResponseField>
+    
+    <ResponseField name="unit_price" type="integer">
+      Price per unit in cents
+    </ResponseField>
+    
+    <ResponseField name="quantity" type="integer">
+      Quantity
+    </ResponseField>
+    
+    <ResponseField name="total" type="integer">
+      Total price in cents
+    </ResponseField>
+    
+    <ResponseField name="notes" type="string">
+      Preparation notes
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Updated item status
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "660e8400-e29b-41d4-a716-446655440001",
+    "order_id": "550e8400-e29b-41d4-a716-446655440000",
+    "menu_item_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Cheeseburger",
+    "unit_price": 1200,
+    "quantity": 2,
+    "total": 2400,
+    "notes": "No onions",
+    "status": "ready"
+  }
+}
+```
+
+## Real-Time Updates with WebSocket
+
+Kitchen displays should connect to the WebSocket server to receive real-time updates when orders are created or modified.
+
+### WebSocket Connection
+
+```javascript
+const ws = new WebSocket('wss://api.restai.com/ws');
+
+// Authenticate
+ws.send(JSON.stringify({
+  type: 'auth',
+  token: 'YOUR_ACCESS_TOKEN'
+}));
+
+// Subscribe to kitchen channel
+ws.send(JSON.stringify({
+  type: 'subscribe',
+  channel: 'branch:YOUR_BRANCH_ID:kitchen'
+}));
+
+// Listen for events
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  handleKitchenEvent(data);
+};
+```
+
+### WebSocket Events
+
+Kitchen displays receive events on the `branch:{branchId}:kitchen` channel:
+
+#### order:new
+
+Broadcast when a new order is created.
+
+```json
+{
+  "type": "order:new",
+  "payload": {
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "orderNumber": "ORD-00042",
+    "status": "pending",
+    "items": [
+      {
+        "id": "660e8400-e29b-41d4-a716-446655440001",
+        "name": "Cheeseburger",
+        "quantity": 2,
+        "status": "pending",
+        "notes": "No onions"
+      }
+    ]
+  },
+  "timestamp": 1705330200000
+}
+```
+
+#### order:updated
+
+Broadcast when an order's status changes.
+
+```json
+{
+  "type": "order:updated",
+  "payload": {
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "orderNumber": "ORD-00042",
+    "status": "preparing"
+  },
+  "timestamp": 1705330500000
+}
+```
+
+#### order:item_status
+
+Broadcast when an individual item's status changes.
+
+```json
+{
+  "type": "order:item_status",
+  "payload": {
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "orderNumber": "ORD-00042",
+    "item": {
+      "id": "660e8400-e29b-41d4-a716-446655440001",
+      "name": "Cheeseburger",
+      "quantity": 2,
+      "status": "ready"
+    }
+  },
+  "timestamp": 1705330800000
+}
+```
+
+### WebSocket Channels
+
+Different channels receive different event scopes:
+
+| Channel | Scope | Use Case |
+|---------|-------|----------|
+| `branch:{branchId}` | All branch events | Staff dashboards, order management |
+| `branch:{branchId}:kitchen` | Kitchen-relevant events | Kitchen Display Systems (KDS) |
+| `session:{sessionId}` | Customer session events | Customer mobile apps |
+
+<Note>
+Kitchen displays should subscribe to the `branch:{branchId}:kitchen` channel to receive only relevant updates.
+</Note>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Polling Fallback" icon="rotate">
+    While WebSocket provides real-time updates, implement periodic polling of `GET /orders` as a fallback in case of connection issues.
+  </Card>
+  
+  <Card title="Sound Alerts" icon="bell">
+    Play notification sounds when `order:new` events arrive to alert kitchen staff.
+  </Card>
+  
+  <Card title="Visual Timers" icon="clock">
+    Display elapsed time since order creation to help prioritize older orders.
+  </Card>
+  
+  <Card title="Status Colors" icon="palette">
+    Use color coding for different item statuses (pending=gray, preparing=yellow, ready=green).
+  </Card>
+</CardGroup>
+
+## Related APIs
+
+- [Orders API](/api/orders/overview) - Full order management
+- [Menu API](/api/menu/overview) - Menu item details
+
+## Notes
+
+<Warning>
+Item status transitions are strictly enforced. Kitchen staff cannot skip steps (e.g., cannot go directly from `pending` to `ready`).
+</Warning>
+
+<Tip>
+For optimal kitchen efficiency, group items by preparation station and display them on separate screens or sections.
+</Tip>

@@ -1,0 +1,189 @@
+---
+title: Welcome to RestAI
+description: Multi-tenant restaurant management system built with modern technology for seamless operations
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.png"
+  alt="RestAI Hero Light"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.png"
+  alt="RestAI Hero Dark"
+/>
+
+## Everything you need to run your restaurant
+
+RestAI is a comprehensive multi-tenant restaurant management platform that combines powerful backend APIs with an intuitive web dashboard. Built for speed and scalability using Bun, Hono, Next.js, and PostgreSQL.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get up and running in under 5 minutes with our streamlined setup guide
+  </Card>
+  <Card
+    title="Installation"
+    icon="download"
+    href="/installation"
+  >
+    Detailed installation instructions for local development and production
+  </Card>
+  <Card
+    title="API Reference"
+    icon="code"
+    href="/api/auth/overview"
+  >
+    Explore all endpoints, authentication, and WebSocket connections
+  </Card>
+  <Card
+    title="Architecture"
+    icon="diagram-project"
+    href="/architecture/overview"
+  >
+    Learn about the monorepo structure and tech stack
+  </Card>
+</CardGroup>
+
+## Key Features
+
+<CardGroup cols={3}>
+  <Card title="Multi-Tenant" icon="building">
+    Complete organization and branch isolation with role-based access control
+  </Card>
+  <Card title="Real-Time Orders" icon="bolt">
+    WebSocket-powered live updates for kitchen displays and order tracking
+  </Card>
+  <Card title="QR Code Tables" icon="qrcode">
+    Customers scan QR codes to browse menus and place orders from their table
+  </Card>
+  <Card title="POS System" icon="cash-register">
+    Full point-of-sale for dine-in, takeout, and delivery orders
+  </Card>
+  <Card title="Menu Management" icon="utensils">
+    Categories, items, modifiers, and pricing with image support
+  </Card>
+  <Card title="Kitchen Display" icon="kitchen-set">
+    Kanban-style order board for kitchen staff with real-time updates
+  </Card>
+  <Card title="Inventory Control" icon="boxes-stacked">
+    Track stock levels, receive alerts, and manage suppliers
+  </Card>
+  <Card title="Customer Loyalty" icon="gift">
+    Points, rewards, and coupon management to retain customers
+  </Card>
+  <Card title="Reports & Analytics" icon="chart-line">
+    Sales reports, performance metrics, and business insights
+  </Card>
+</CardGroup>
+
+## Technology Stack
+
+RestAI leverages cutting-edge technologies for performance and developer experience:
+
+<AccordionGroup>
+  <Accordion title="Runtime & Build Tools" icon="gear">
+    - **Bun** - Ultra-fast JavaScript runtime and package manager
+    - **Turborepo** - High-performance monorepo build system
+    - **Bun Workspaces** - Efficient dependency management across packages
+  </Accordion>
+  
+  <Accordion title="Backend" icon="server">
+    - **Hono** - Lightweight, blazing-fast web framework
+    - **Drizzle ORM** - Type-safe SQL toolkit with PostgreSQL
+    - **WebSockets** - Native Bun WebSocket for real-time features
+    - **Redis** - Session management and caching
+    - **JWT** - Secure authentication with refresh tokens
+  </Accordion>
+  
+  <Accordion title="Frontend" icon="window">
+    - **Next.js 16** - React framework with App Router
+    - **TailwindCSS v4** - Utility-first CSS framework
+    - **shadcn/ui** - Beautiful, accessible component library
+    - **React Query** - Powerful data fetching and caching
+    - **Zustand** - Lightweight state management
+  </Accordion>
+  
+  <Accordion title="Database & Storage" icon="database">
+    - **PostgreSQL 17** - Robust relational database
+    - **Redis 7** - In-memory data store for caching
+    - **Cloudflare R2** - S3-compatible object storage for images
+  </Accordion>
+</AccordionGroup>
+
+## Monorepo Structure
+
+RestAI uses a well-organized monorepo architecture:
+
+```
+restai/
+├── apps/
+│   ├── api/          # REST API + WebSocket server (Hono, port 3001)
+│   └── web/          # Dashboard + customer flow (Next.js, port 3000)
+├── packages/
+│   ├── db/           # Drizzle schema, migrations, and seed data
+│   ├── ui/           # Shared shadcn/ui components
+│   ├── validators/   # Zod schemas for API validation
+│   ├── types/        # Shared TypeScript types
+│   └── config/       # Shared configuration
+├── docker-compose.yml
+└── turbo.json
+```
+
+<Note>
+The monorepo structure enables code sharing across frontend and backend while maintaining clear boundaries.
+</Note>
+
+## Customer Flow
+
+RestAI provides a seamless customer experience:
+
+<Steps>
+  <Step title="QR Code Scan">
+    Admin creates tables with unique QR codes in the dashboard
+  </Step>
+  <Step title="Customer Access">
+    Customer scans QR code and enters their name to request access
+  </Step>
+  <Step title="Staff Approval">
+    Staff approves the connection from the dashboard in real-time
+  </Step>
+  <Step title="Browse & Order">
+    Customer browses the menu, adds items to cart, and places orders
+  </Step>
+  <Step title="Kitchen Preparation">
+    Kitchen sees orders on the Kanban board with live status updates
+  </Step>
+  <Step title="Payment & Receipt">
+    Staff processes payment and prints receipts when ready
+  </Step>
+</Steps>
+
+## Quick Links
+
+<CardGroup cols={2}>
+  <Card
+    title="Get Started Now"
+    icon="play"
+    href="/quickstart"
+    color="#10b981"
+  >
+    Follow the quickstart guide to run RestAI locally in minutes
+  </Card>
+  <Card
+    title="View on GitHub"
+    icon="github"
+    href="https://github.com/yourusername/restai"
+    color="#6366f1"
+  >
+    Star the project and contribute to the open-source community
+  </Card>
+</CardGroup>
+
+<Warning>
+RestAI is in active development. Some features may change as we continue to improve the platform.
+</Warning>

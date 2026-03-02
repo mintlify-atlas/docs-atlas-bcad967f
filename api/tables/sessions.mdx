@@ -1,0 +1,334 @@
+---
+title: Table Session Management
+description: Create, approve, and manage table sessions for customer dining experiences
+---
+
+Table sessions represent active dining experiences. They track customer information, session status, and link to orders.
+
+## Session Lifecycle
+
+Sessions progress through these statuses:
+
+1. **pending**: Customer requested access, awaiting staff approval
+2. **active**: Staff approved, customer can place orders
+3. **completed**: Session ended, table available
+4. **rejected**: Staff rejected the session request
+
+## Start Table Session
+
+<Note>
+This endpoint is for internal/staff use. Customers should use the `/api/customer` endpoints to request access.
+</Note>
+
+`POST /api/tables/sessions`
+
+Create a new table session with a customer token.
+
+### Request Body
+
+<ParamField body="tableId" type="string" required>
+  UUID of the table
+</ParamField>
+
+<ParamField body="customerName" type="string" required>
+  Customer's name (1-255 characters)
+</ParamField>
+
+<ParamField body="customerPhone" type="string">
+  Customer's phone number (max 20 characters)
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="session" type="object">
+    The created session object
+    
+    <ResponseField name="id" type="string">
+      Session UUID
+    </ResponseField>
+    
+    <ResponseField name="table_id" type="string">
+      Table UUID
+    </ResponseField>
+    
+    <ResponseField name="customer_name" type="string">
+      Customer's name
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Session status (pending, active, completed, rejected)
+    </ResponseField>
+    
+    <ResponseField name="started_at" type="string">
+      ISO 8601 timestamp
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="token" type="string">
+    Customer JWT token for authenticated requests
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST https://api.restai.com/api/tables/sessions \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tableId": "123e4567-e89b-12d3-a456-426614174000",
+    "customerName": "Juan Perez",
+    "customerPhone": "+51987654321"
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "session": {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "table_id": "123e4567-e89b-12d3-a456-426614174000",
+      "customer_name": "Juan Perez",
+      "customer_phone": "+51987654321",
+      "status": "pending",
+      "started_at": "2024-03-15T18:30:00Z"
+    },
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
+}
+```
+
+## List Sessions
+
+`GET /api/tables/sessions`
+
+Retrieve sessions for the current branch with optional filtering.
+
+### Query Parameters
+
+<ParamField query="status" type="string">
+  Filter by status: `pending`, `active`, `completed`, or `rejected`
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of session objects with table numbers
+  
+  <ResponseField name="id" type="string">
+    Session UUID
+  </ResponseField>
+  
+  <ResponseField name="table_id" type="string">
+    Table UUID
+  </ResponseField>
+  
+  <ResponseField name="table_number" type="number">
+    Table number
+  </ResponseField>
+  
+  <ResponseField name="customer_name" type="string">
+    Customer's name
+  </ResponseField>
+  
+  <ResponseField name="status" type="string">
+    Session status
+  </ResponseField>
+  
+  <ResponseField name="started_at" type="string">
+    Session start timestamp
+  </ResponseField>
+  
+  <ResponseField name="ended_at" type="string" nullable>
+    Session end timestamp (null if active)
+  </ResponseField>
+</ResponseField>
+
+### Example
+
+```bash
+curl -X GET "https://api.restai.com/api/tables/sessions?status=active" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## List Pending Sessions
+
+`GET /api/tables/sessions/pending`
+
+Retrieve all sessions awaiting staff approval.
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of pending sessions
+  
+  <ResponseField name="id" type="string">
+    Session UUID
+  </ResponseField>
+  
+  <ResponseField name="customer_name" type="string">
+    Customer's name
+  </ResponseField>
+  
+  <ResponseField name="customer_phone" type="string" nullable>
+    Customer's phone
+  </ResponseField>
+  
+  <ResponseField name="table_id" type="string">
+    Table UUID
+  </ResponseField>
+  
+  <ResponseField name="table_number" type="number">
+    Table number
+  </ResponseField>
+  
+  <ResponseField name="started_at" type="string">
+    Request timestamp
+  </ResponseField>
+</ResponseField>
+
+## Approve Session
+
+`PATCH /api/tables/sessions/:id/approve`
+
+Approve a pending session, allowing the customer to place orders.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Session UUID
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Updated session object with `active` status
+</ResponseField>
+
+### Example
+
+```bash
+curl -X PATCH https://api.restai.com/api/tables/sessions/550e8400-e29b-41d4-a716-446655440000/approve \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Events
+
+Broadcasts WebSocket events:
+- `session:approved` to branch channel
+- `session:approved` to session-specific channel
+
+## Reject Session
+
+`PATCH /api/tables/sessions/:id/reject`
+
+Reject a pending session request.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Session UUID
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Updated session object with `rejected` status
+</ResponseField>
+
+### Events
+
+Broadcasts WebSocket events:
+- `session:rejected` to branch channel
+- `session:rejected` to session-specific channel
+
+## End Session
+
+`PATCH /api/tables/sessions/:id/end`
+
+End an active session, freeing the table for new customers.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Session UUID
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Updated session object with `completed` status and `ended_at` timestamp
+</ResponseField>
+
+### Example
+
+```bash
+curl -X PATCH https://api.restai.com/api/tables/sessions/550e8400-e29b-41d4-a716-446655440000/end \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Events
+
+Broadcasts `session:ended` to branch channel.
+
+## Get Session Details
+
+`GET /api/tables/sessions/:id`
+
+Retrieve detailed information about a specific session.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Session UUID
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Complete session object including all fields
+</ResponseField>
+
+## Error Responses
+
+<ResponseField name="404 NOT_FOUND">
+  Session not found or doesn't belong to your branch
+</ResponseField>
+
+<ResponseField name="404 PENDING_SESSION_NOT_FOUND">
+  No pending session found with that ID (for approve/reject)
+</ResponseField>
+
+<ResponseField name="404 ACTIVE_SESSION_NOT_FOUND">
+  No active session found with that ID (for end)
+</ResponseField>

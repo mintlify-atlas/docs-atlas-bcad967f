@@ -1,0 +1,284 @@
+---
+title: System Architecture Overview
+description: Comprehensive overview of RestAI's multi-tenant restaurant management system architecture, technology stack, and design principles.
+---
+
+## Introduction
+
+RestAI is a modern, multi-tenant restaurant management system built with performance, scalability, and real-time capabilities at its core. The system supports multiple organizations (restaurants), each with multiple branches, staff, and customers.
+
+## Technology Stack
+
+<Tabs>
+  <Tab title="Runtime & Core">
+    - **Runtime:** [Bun](https://bun.sh) v1.3+ - Fast all-in-one JavaScript runtime
+    - **Monorepo:** Turborepo + Bun workspaces for efficient multi-package development
+    - **Language:** TypeScript 5.8 for type safety across the entire stack
+  </Tab>
+  <Tab title="Backend">
+    - **API Framework:** Hono - Ultra-fast web framework
+    - **Database:** PostgreSQL 17 for primary data storage
+    - **ORM:** Drizzle ORM for type-safe database queries
+    - **Cache & Pub/Sub:** Redis 7 for WebSocket coordination
+    - **WebSockets:** Bun native WebSocket implementation
+    - **Authentication:** JWT-based auth with refresh tokens
+  </Tab>
+  <Tab title="Frontend">
+    - **Framework:** Next.js 16 (App Router)
+    - **Styling:** TailwindCSS v4
+    - **UI Components:** shadcn/ui with Radix UI primitives
+    - **State Management:** Zustand for global state
+    - **Data Fetching:** TanStack Query (React Query)
+    - **Forms:** React Hook Form + Zod validation
+  </Tab>
+  <Tab title="Storage">
+    - **Object Storage:** Cloudflare R2 (S3-compatible) for images
+    - **Local Assets:** Served through Next.js static file handling
+  </Tab>
+</Tabs>
+
+## System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        Client Layer                         │
+├──────────────────────┬──────────────────────────────────────┤
+│   Admin Dashboard    │        Customer Web App             │
+│   (Next.js - :3000)  │     (QR Code Access)                │
+└──────────┬───────────┴──────────────────┬──────────────────┘
+           │                              │
+           │         HTTP/WebSocket       │
+           ▼                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    API Server (Hono - :3001)                │
+├─────────────────────────────────────────────────────────────┤
+│  • REST Endpoints      • JWT Auth       • File Uploads      │
+│  • WebSocket Server    • Role-based ACL • Business Logic    │
+└──────────┬───────────────────────────┬──────────────────────┘
+           │                           │
+           ▼                           ▼
+┌──────────────────────┐    ┌─────────────────────┐
+│   PostgreSQL 17      │    │      Redis 7        │
+├──────────────────────┤    ├─────────────────────┤
+│ • Primary Database   │    │ • Pub/Sub for WS    │
+│ • All Business Data  │    │ • Session Cache     │
+│ • Multi-tenant       │    │ • Real-time Events  │
+└──────────────────────┘    └─────────────────────┘
+```
+
+## Multi-Tenancy Model
+
+RestAI implements a **shared database, schema-level multi-tenancy** approach:
+
+<CodeGroup>
+```typescript Tenant Hierarchy
+// Organization (Tenant Root)
+organizations
+  ├── id: uuid (primary key)
+  ├── name: string
+  ├── slug: string (unique)
+  ├── plan: "free" | "starter" | "pro" | "enterprise"
+  └── branches[]
+        ├── id: uuid
+        ├── organization_id: uuid (FK)
+        ├── name: string
+        ├── timezone: string (default: "America/Lima")
+        ├── currency: string (default: "PEN")
+        └── tax_rate: integer (stored as 1800 = 18.00%)
+```
+
+```sql Tenant Isolation
+-- Every table includes organization_id and branch_id
+-- Example: Orders table
+CREATE TABLE orders (
+  id UUID PRIMARY KEY,
+  organization_id UUID NOT NULL REFERENCES organizations(id),
+  branch_id UUID NOT NULL REFERENCES branches(id),
+  -- ... other fields
+);
+
+-- Queries always filter by tenant
+SELECT * FROM orders 
+WHERE organization_id = $1 AND branch_id = $2;
+```
+</CodeGroup>
+
+<Note>
+  All database queries are automatically scoped to the authenticated user's organization and branch(es) to ensure complete data isolation between tenants.
+</Note>
+
+## Core Features
+
+### 1. Order Management
+- **Order Types:** Dine-in, Takeout, Delivery
+- **Real-time Status:** Pending → Confirmed → Preparing → Ready → Served → Completed
+- **Multi-item Orders:** Support for modifiers, special instructions, and quantity adjustments
+- **Price Snapshots:** Historical price data preserved in order items
+
+### 2. Table Management
+- **QR Code Access:** Each table has a unique QR code for customer self-service
+- **Table Sessions:** Track customer sessions from start to completion
+- **Status Tracking:** Available, Occupied, Reserved, Maintenance
+- **Space Organization:** Group tables by floor/space for better organization
+
+### 3. Menu & Inventory
+- **Category Management:** Hierarchical menu categories
+- **Modifier Groups:** Customizable options (size, extras, substitutions)
+- **Inventory Tracking:** Recipe ingredients linked to inventory items
+- **Automatic Deduction:** Stock consumed when orders are confirmed
+
+### 4. Real-time Communication
+- **WebSocket Channels:** Branch-level, table-level, and session-level rooms
+- **Event Broadcasting:** Order updates, table status changes, kitchen notifications
+- **Redis Pub/Sub:** Horizontal scaling support for WebSocket events
+
+### 5. Staff & Permissions
+- **Role Hierarchy:** Super Admin → Org Admin → Branch Manager → Cashier/Waiter/Kitchen
+- **Branch Assignment:** Staff can be assigned to multiple branches
+- **Table Assignment:** Waiters assigned to specific tables
+
+### 6. Loyalty & Rewards
+- **Points System:** Earn points on purchases, redeem for rewards
+- **Loyalty Tiers:** Bronze, Silver, Gold with multipliers
+- **Coupon System:** Percentage, fixed, buy-x-get-y discounts
+
+### 7. Payment Processing
+- **Multiple Methods:** Cash, Card, Yape (Peru), Plin, Bank Transfer
+- **Invoice Generation:** Boleta and Factura (Peru tax system)
+- **SUNAT Integration:** Electronic invoice submission tracking
+
+## Data Flow: Customer Order Journey
+
+```
+1. Customer scans QR code → Creates table session
+   ↓
+2. Customer browses menu → Adds items to cart
+   ↓
+3. Customer places order → Order created (status: pending)
+   ↓
+4. WebSocket broadcasts to kitchen → Order appears on KDS
+   ↓
+5. Kitchen confirms order → Status: confirmed → preparing
+   ↓
+6. Inventory auto-deducted → Stock levels updated
+   ↓
+7. Kitchen marks ready → Status: ready
+   ↓
+8. Waiter serves → Status: served
+   ↓
+9. Payment processed → Order completed
+   ↓
+10. Loyalty points awarded → Customer record updated
+```
+
+## Security & Authentication
+
+### JWT Token Strategy
+
+<CodeGroup>
+```typescript Access Token
+// Short-lived (15 minutes)
+interface AccessTokenPayload {
+  sub: string;           // user_id
+  role: UserRole;
+  organization: string;  // organization_id
+  branches: string[];    // branch_ids user has access to
+  iat: number;
+  exp: number;
+}
+```
+
+```typescript Refresh Token
+// Long-lived (7 days)
+interface RefreshTokenPayload {
+  sub: string;           // user_id
+  token_id: string;      // refresh_token.id
+  iat: number;
+  exp: number;
+}
+// Refresh tokens are stored hashed in database
+```
+</CodeGroup>
+
+### Role-Based Access Control
+
+- **super_admin:** Full system access, manage all organizations
+- **org_admin:** Manage organization settings, all branches
+- **branch_manager:** Manage single branch, view reports
+- **cashier:** Process orders and payments
+- **waiter:** Take orders, update table status
+- **kitchen:** View and update order preparation status
+
+## Performance Optimizations
+
+1. **Database Indexing:**
+   - Composite indexes on `(organization_id, branch_id, status)`
+   - Indexes on foreign keys and frequently queried fields
+   - Timestamp indexes for date range queries
+
+2. **Caching Strategy:**
+   - Redis for session data and WebSocket room management
+   - Menu data caching with TTL
+   - Branch settings cached at application level
+
+3. **Query Optimization:**
+   - Use of Drizzle's prepared statements
+   - Selective field retrieval (no SELECT *)
+   - Eager loading for related entities
+
+4. **Real-time Events:**
+   - Redis Pub/Sub for horizontal scaling
+   - WebSocket connection pooling
+   - Automatic reconnection handling
+
+## Deployment Architecture
+
+```
+Production Environment:
+
+├── Load Balancer (Cloudflare)
+│
+├── API Servers (multiple instances)
+│   ├── Bun server with WebSocket support
+│   └── Horizontal scaling via Redis Pub/Sub
+│
+├── Next.js Frontend (Vercel/Cloud)
+│   ├── Static generation for public pages
+│   └── SSR for authenticated routes
+│
+├── PostgreSQL (Managed)
+│   ├── Primary instance
+│   └── Read replicas for reporting
+│
+├── Redis Cluster (Managed)
+│   └── Pub/Sub + Cache
+│
+└── Cloudflare R2
+    └── Static assets and uploads
+```
+
+## Design Principles
+
+1. **Type Safety First:** TypeScript everywhere, Zod for runtime validation
+2. **Multi-tenant by Default:** Every table includes organization_id
+3. **Real-time Communication:** WebSockets for instant updates
+4. **Immutable Pricing:** Snapshot prices at order time for accurate records
+5. **Graceful Degradation:** System continues working if Redis is unavailable
+6. **Audit Trail:** Timestamps and creator tracking on all mutations
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Monorepo Structure" icon="folder-tree" href="/architecture/monorepo-structure">
+    Explore the Turborepo workspace organization and packages
+  </Card>
+  <Card title="Database Schema" icon="database" href="/architecture/database-schema">
+    Deep dive into the PostgreSQL schema and relationships
+  </Card>
+  <Card title="Real-time WebSockets" icon="signal-stream" href="/architecture/realtime-websockets">
+    Learn how WebSocket communication powers real-time features
+  </Card>
+  <Card title="API Documentation" icon="code" href="/api/auth/overview">
+    Browse the complete REST API reference
+  </Card>
+</CardGroup>

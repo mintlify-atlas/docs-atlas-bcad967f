@@ -1,0 +1,267 @@
+---
+title: Invoices API
+description: Generate and manage electronic invoices (boletas and facturas) for orders
+---
+
+The Invoices API enables you to create and retrieve electronic invoices for customer orders. RestAI supports both boletas (simple receipts) and facturas (tax invoices) with automatic series numbering and tax calculations.
+
+## Features
+
+- **Electronic Invoicing**: Generate boletas and facturas with automatic numbering
+- **Document Validation**: Validate DNI, RUC, and CE document numbers
+- **Tax Calculation**: Automatic IGV (18%) calculation and subtotal breakdown
+- **Series Management**: Auto-incrementing series numbers per branch (B001 for boletas, F001 for facturas)
+- **SUNAT Integration**: Track SUNAT submission status
+
+## Authentication
+
+Requires authentication and the following permissions:
+
+- `invoices:read` - View invoices
+- `invoices:create` - Create invoices
+
+## Base URL
+
+```
+https://api.restai.app/v1/invoices
+```
+
+## Invoice Types
+
+### Boleta
+Simple receipt for customers with DNI or CE. Uses series prefix `B001`.
+
+### Factura
+Tax invoice for businesses. **Requires RUC**. Uses series prefix `F001`.
+
+## Document Types
+
+- `dni` - DNI (8 digits)
+- `ruc` - RUC (11 digits, must start with 10 or 20)
+- `ce` - Carnet de Extranjería (9-12 characters)
+
+## Create Invoice
+
+Generate an invoice for an order with automatic tax calculation and series numbering.
+
+### Endpoint
+
+```
+POST /invoices
+```
+
+### Request Body
+
+<ParamField body="orderId" type="string" required>
+  UUID of the order to invoice
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  Invoice type: `boleta` or `factura`
+</ParamField>
+
+<ParamField body="customerName" type="string" required>
+  Customer name (1-255 characters)
+</ParamField>
+
+<ParamField body="customerDocType" type="string" required>
+  Document type: `dni`, `ruc`, or `ce`
+</ParamField>
+
+<ParamField body="customerDocNumber" type="string" required>
+  Document number meeting validation rules:
+  - DNI: exactly 8 digits
+  - RUC: exactly 11 digits starting with 10 or 20
+  - CE: 9-12 characters
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Whether invoice was created successfully
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="id" type="string">
+    Invoice UUID
+  </ResponseField>
+  
+  <ResponseField name="order_id" type="string">
+    Order UUID
+  </ResponseField>
+  
+  <ResponseField name="organization_id" type="string">
+    Organization UUID
+  </ResponseField>
+  
+  <ResponseField name="branch_id" type="string">
+    Branch UUID
+  </ResponseField>
+  
+  <ResponseField name="type" type="string">
+    Invoice type (boleta or factura)
+  </ResponseField>
+  
+  <ResponseField name="series" type="string">
+    Invoice series (B001 or F001)
+  </ResponseField>
+  
+  <ResponseField name="number" type="number">
+    Sequential invoice number within the series
+  </ResponseField>
+  
+  <ResponseField name="customer_name" type="string">
+    Customer name
+  </ResponseField>
+  
+  <ResponseField name="customer_doc_type" type="string">
+    Document type
+  </ResponseField>
+  
+  <ResponseField name="customer_doc_number" type="string">
+    Document number
+  </ResponseField>
+  
+  <ResponseField name="subtotal" type="number">
+    Amount before tax (total / 1.18)
+  </ResponseField>
+  
+  <ResponseField name="igv" type="number">
+    IGV tax amount (18%)
+  </ResponseField>
+  
+  <ResponseField name="total" type="number">
+    Total amount including tax
+  </ResponseField>
+  
+  <ResponseField name="sunat_status" type="string">
+    SUNAT submission status (default: "pending")
+  </ResponseField>
+  
+  <ResponseField name="created_at" type="string">
+    Creation timestamp
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/invoices \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "type": "boleta",
+    "customerName": "Juan Perez",
+    "customerDocType": "dni",
+    "customerDocNumber": "12345678"
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "770e8400-e29b-41d4-a716-446655440000",
+    "order_id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "880e8400-e29b-41d4-a716-446655440000",
+    "branch_id": "990e8400-e29b-41d4-a716-446655440000",
+    "type": "boleta",
+    "series": "B001",
+    "number": 42,
+    "customer_name": "Juan Perez",
+    "customer_doc_type": "dni",
+    "customer_doc_number": "12345678",
+    "subtotal": 4237,
+    "igv": 763,
+    "total": 5000,
+    "sunat_status": "pending",
+    "created_at": "2026-03-02T10:30:00Z"
+  }
+}
+```
+
+---
+
+## List Invoices
+
+Retrieve invoices for the current branch with optional filtering.
+
+### Endpoint
+
+```
+GET /invoices
+```
+
+### Query Parameters
+
+<ParamField query="type" type="string">
+  Filter by invoice type: `boleta` or `factura`
+</ParamField>
+
+<ParamField query="startDate" type="string">
+  Filter invoices created after this ISO 8601 date
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  Filter invoices created before this ISO 8601 date
+</ParamField>
+
+### Response
+
+Returns up to 100 invoices ordered by creation date (newest first).
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/invoices?type=factura&startDate=2026-03-01 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Invoice Details
+
+Retrieve a specific invoice by ID.
+
+### Endpoint
+
+```
+GET /invoices/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Invoice UUID
+</ParamField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/invoices/770e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Validation Rules
+
+### DNI Validation
+- Must be exactly 8 digits
+- All numeric characters
+
+### RUC Validation
+- Must be exactly 11 digits
+- All numeric characters
+- Must start with "10" or "20"
+
+### CE Validation
+- Must be 9-12 characters
+- Alphanumeric
+
+### Business Rules
+
+- **Facturas require RUC**: Attempting to create a factura with DNI or CE will result in error
+- **Automatic tax calculation**: IGV (18%) is calculated automatically
+- **Thread-safe numbering**: Uses database row locking to ensure unique sequential numbers

@@ -1,0 +1,91 @@
+---
+title: Orders API Overview
+description: Manage restaurant orders including creation, status updates, and item tracking
+---
+
+The Orders API allows you to create and manage orders for dine-in, takeout, and delivery. Orders flow through a defined status workflow and support real-time updates via WebSocket.
+
+## Order Workflow
+
+Orders progress through the following statuses:
+
+<Steps>
+  <Step title="pending">
+    Order has been created and is awaiting confirmation
+  </Step>
+  <Step title="confirmed">
+    Order has been confirmed and is queued for preparation
+  </Step>
+  <Step title="preparing">
+    Kitchen is actively preparing the order
+  </Step>
+  <Step title="ready">
+    Order is ready for pickup or serving
+  </Step>
+  <Step title="served">
+    Order has been served to the customer
+  </Step>
+  <Step title="completed">
+    Order is complete and paid (triggers loyalty points and inventory deduction)
+  </Step>
+</Steps>
+
+<Note>
+Orders can be cancelled from `pending`, `confirmed`, or `preparing` status.
+</Note>
+
+## Order Types
+
+- `dine_in` - Customer dining at a table
+- `takeout` - Customer picking up order
+- `delivery` - Order will be delivered to customer
+
+## Authentication
+
+All endpoints require authentication using a Bearer token in the Authorization header:
+
+```bash
+Authorization: Bearer YOUR_ACCESS_TOKEN
+```
+
+## Permissions
+
+Different roles have different access levels:
+
+- **Create orders**: `orders:create` (waiter, cashier, branch_manager, org_admin)
+- **Read orders**: `orders:read` (waiter, cashier, kitchen, branch_manager, org_admin)
+- **Update orders**: `orders:update` (waiter, cashier, branch_manager, org_admin)
+- **Update item status**: `orders:update_item_status` (kitchen staff)
+
+## WebSocket Events
+
+When orders are created or updated, the system broadcasts events to relevant WebSocket channels:
+
+- `branch:{branchId}` - All branch staff
+- `branch:{branchId}:kitchen` - Kitchen display systems
+- `session:{sessionId}` - Customer apps (when order has a table session)
+
+See [Kitchen API](/api/kitchen/overview) for WebSocket event details.
+
+## Base URL
+
+```
+https://api.restai.com/api/orders
+```
+
+## Available Endpoints
+
+<CardGroup cols={2}>
+  <Card title="Create Order" icon="plus" href="/api/orders/create">
+    POST /api/orders
+  </Card>
+  <Card title="Update Status" icon="arrow-progress" href="/api/orders/update-status">
+    PATCH /api/orders/:id/status
+  </Card>
+</CardGroup>
+
+## Related APIs
+
+- [Kitchen API](/api/kitchen/overview) - Kitchen display and real-time order updates
+- [Payments API](/api/payments/overview) - Process payments for orders
+- [Menu API](/api/menu/overview) - Menu items used in orders

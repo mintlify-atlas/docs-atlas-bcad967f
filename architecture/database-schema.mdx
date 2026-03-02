@@ -1,0 +1,793 @@
+---
+title: Database Schema
+description: Comprehensive guide to RestAI's PostgreSQL database schema, multi-tenant data model, and entity relationships using Drizzle ORM.
+---
+
+## Overview
+
+RestAI uses **PostgreSQL 17** with **Drizzle ORM** for type-safe database operations. The schema is designed for multi-tenancy with strict data isolation between organizations.
+
+## Multi-Tenant Architecture
+
+Every table includes `organization_id` to ensure complete tenant isolation:
+
+```sql
+-- All queries are automatically scoped
+SELECT * FROM orders 
+WHERE organization_id = $currentOrganization 
+  AND branch_id = $currentBranch;
+```
+
+## Schema Organization
+
+The schema is modular and split into logical domains:
+
+```
+packages/db/src/schema/
+├── index.ts              # Exports all schemas
+├── enums.ts              # PostgreSQL enums
+├── tenants.ts            # Organizations & branches
+├── auth.ts               # Users & authentication
+├── tables.ts             # Table management
+├── menu.ts               # Menu items & modifiers
+├── orders.ts             # Orders & order items
+├── inventory.ts          # Inventory & recipes
+├── payments.ts           # Payments & invoices
+├── loyalty.ts            # Loyalty programs & points
+├── coupons.ts            # Coupons & promotions
+└── staff.ts              # Staff management
+```
+
+## Core Tables
+
+### Organizations (Tenants)
+
+<Tabs>
+  <Tab title="Schema">
+    ```typescript
+    export const organizations = pgTable("organizations", {
+      id: uuid("id").primaryKey().defaultRandom(),
+      name: varchar("name", { length: 255 }).notNull(),
+      slug: varchar("slug", { length: 100 }).unique().notNull(),
+      logo_url: text("logo_url"),
+      plan: planEnum("plan").default("free").notNull(),
+      is_active: boolean("is_active").default(true).notNull(),
+      settings: jsonb("settings").default({}).notNull(),
+      created_at: timestamp("created_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+      updated_at: timestamp("updated_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+    });
+    ```
+  </Tab>
+  <Tab title="Plans">
+    ```typescript
+    export const planEnum = pgEnum("plan", [
+      "free",      // Limited features
+      "starter",   // Small restaurants
+      "pro",       // Medium businesses
+      "enterprise" // Large chains
+    ]);
+    ```
+  </Tab>
+  <Tab title="Settings">
+    ```typescript
+    // settings JSONB field example
+    {
+      "branding": {
+        "primaryColor": "#FF6B35",
+        "secondaryColor": "#004E89"
+      },
+      "features": {
+        "loyalty": true,
+        "inventory": true,
+        "analytics": false
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Branches
+
+```typescript
+export const branches = pgTable(
+  "branches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    slug: varchar("slug", { length: 100 }).notNull(),
+    address: text("address"),
+    phone: varchar("phone", { length: 20 }),
+    timezone: varchar("timezone", { length: 50 })
+      .default("America/Lima")
+      .notNull(),
+    currency: varchar("currency", { length: 3 })
+      .default("PEN")
+      .notNull(),
+    tax_rate: integer("tax_rate").default(1800).notNull(), // 18.00%
+    is_active: boolean("is_active").default(true).notNull(),
+    settings: jsonb("settings").default({}).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("branches_org_slug_unique").on(
+      table.organization_id, 
+      table.slug
+    ),
+  ]
+);
+```
+
+<Note>
+  Tax rate is stored as basis points (1800 = 18.00%) to avoid floating-point precision issues.
+</Note>
+
+## Authentication & Users
+
+### Users
+
+<CodeGroup>
+```typescript Schema
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 255 }).unique().notNull(),
+  password_hash: text("password_hash").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  role: userRoleEnum("role").notNull(),
+  is_active: boolean("is_active").default(true).notNull(),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+```
+
+```typescript Roles
+export const userRoleEnum = pgEnum("user_role", [
+  "super_admin",    // Platform admin
+  "org_admin",      // Organization owner
+  "branch_manager", // Branch supervisor
+  "cashier",        // POS operator
+  "waiter",         // Floor staff
+  "kitchen",        // Kitchen display
+]);
+```
+
+```typescript User-Branch Mapping
+export const userBranches = pgTable(
+  "user_branches",
+  {
+    user_id: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.user_id, table.branch_id] }),
+  ]
+);
+```
+</CodeGroup>
+
+### Refresh Tokens
+
+```typescript
+export const refreshTokens = pgTable("refresh_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  user_id: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token_hash: text("token_hash").notNull(), // Argon2 hashed
+  expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+```
+
+## Table Management
+
+### Spaces (Dining Areas)
+
+```typescript
+export const spaces = pgTable(
+  "spaces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    floor_number: integer("floor_number").default(1).notNull(),
+    is_active: boolean("is_active").default(true).notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+  },
+  (table) => [
+    unique("spaces_branch_name_unique").on(table.branch_id, table.name),
+  ]
+);
+```
+
+### Tables
+
+<CodeGroup>
+```typescript Schema
+export const tables = pgTable(
+  "tables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    space_id: uuid("space_id").references(() => spaces.id, {
+      onDelete: "set null",
+    }),
+    number: integer("number").notNull(),
+    capacity: integer("capacity").default(4).notNull(),
+    qr_code: varchar("qr_code", { length: 100 }).unique().notNull(),
+    status: tableStatusEnum("status").default("available").notNull(),
+    position_x: integer("position_x").default(0).notNull(),
+    position_y: integer("position_y").default(0).notNull(),
+  },
+  (table) => [
+    unique("tables_branch_number_unique").on(
+      table.branch_id, 
+      table.number
+    ),
+  ]
+);
+```
+
+```typescript Status Enum
+export const tableStatusEnum = pgEnum("table_status", [
+  "available",   // Ready for customers
+  "occupied",    // Currently in use
+  "reserved",    // Reserved for future
+  "maintenance", // Out of service
+]);
+```
+</CodeGroup>
+
+### Table Sessions
+
+```typescript
+export const tableSessions = pgTable(
+  "table_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    table_id: uuid("table_id")
+      .notNull()
+      .references(() => tables.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    customer_name: varchar("customer_name", { length: 255 }).notNull(),
+    customer_phone: varchar("customer_phone", { length: 20 }),
+    token: text("token").notNull(),
+    status: sessionStatusEnum("status").default("active").notNull(),
+    started_at: timestamp("started_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    ended_at: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("idx_sessions_table_status").on(table.table_id, table.status),
+    index("idx_sessions_branch").on(table.branch_id),
+  ]
+);
+```
+
+## Menu System
+
+### Menu Categories
+
+```typescript
+export const menuCategories = pgTable("menu_categories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  branch_id: uuid("branch_id")
+    .notNull()
+    .references(() => branches.id, { onDelete: "cascade" }),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  image_url: text("image_url"),
+  sort_order: integer("sort_order").default(0).notNull(),
+  is_active: boolean("is_active").default(true).notNull(),
+});
+```
+
+### Menu Items
+
+```typescript
+export const menuItems = pgTable(
+  "menu_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    category_id: uuid("category_id")
+      .notNull()
+      .references(() => menuCategories.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    price: integer("price").notNull(), // stored in cents
+    image_url: text("image_url"),
+    is_available: boolean("is_available").default(true).notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+    preparation_time_min: integer("preparation_time_min"),
+  },
+  (table) => [
+    index("idx_menu_items_branch").on(table.branch_id),
+    index("idx_menu_items_category").on(table.category_id),
+  ]
+);
+```
+
+<Note>
+  All monetary values are stored as **integers in cents** to avoid floating-point arithmetic issues. For example, $12.50 is stored as 1250.
+</Note>
+
+### Modifiers
+
+<CodeGroup>
+```typescript Modifier Groups
+export const modifierGroups = pgTable("modifier_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  branch_id: uuid("branch_id")
+    .notNull()
+    .references(() => branches.id, { onDelete: "cascade" }),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  min_selections: integer("min_selections").default(0).notNull(),
+  max_selections: integer("max_selections").default(1).notNull(),
+  is_required: boolean("is_required").default(false).notNull(),
+});
+```
+
+```typescript Modifiers
+export const modifiers = pgTable("modifiers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  group_id: uuid("group_id")
+    .notNull()
+    .references(() => modifierGroups.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  price: integer("price").default(0).notNull(), // in cents
+  is_available: boolean("is_available").default(true).notNull(),
+});
+```
+
+```typescript Linking Table
+export const menuItemModifierGroups = pgTable(
+  "menu_item_modifier_groups",
+  {
+    item_id: uuid("item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "cascade" }),
+    group_id: uuid("group_id")
+      .notNull()
+      .references(() => modifierGroups.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.item_id, table.group_id] }),
+  ]
+);
+```
+</CodeGroup>
+
+## Orders
+
+### Orders Table
+
+<CodeGroup>
+```typescript Schema
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    table_session_id: uuid("table_session_id").references(
+      () => tableSessions.id,
+      { onDelete: "set null" }
+    ),
+    customer_id: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    order_number: varchar("order_number", { length: 20 }).notNull(),
+    type: orderTypeEnum("type").default("dine_in").notNull(),
+    status: orderStatusEnum("status").default("pending").notNull(),
+    customer_name: varchar("customer_name", { length: 255 }),
+    subtotal: integer("subtotal").notNull().default(0),
+    tax: integer("tax").notNull().default(0),
+    discount: integer("discount").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    notes: text("notes"),
+    inventory_deducted: boolean("inventory_deducted")
+      .default(false)
+      .notNull(),
+  },
+  (table) => [
+    index("idx_orders_branch_status").on(table.branch_id, table.status),
+    index("idx_orders_table_session").on(table.table_session_id),
+    index("idx_orders_customer").on(table.customer_id),
+    index("idx_orders_created_at").on(table.created_at),
+  ]
+);
+```
+
+```typescript Order Types
+export const orderTypeEnum = pgEnum("order_type", [
+  "dine_in",   // Table service
+  "takeout",   // Pickup
+  "delivery",  // Delivery
+]);
+```
+
+```typescript Order Status
+export const orderStatusEnum = pgEnum("order_status", [
+  "pending",    // Created, awaiting confirmation
+  "confirmed",  // Confirmed by staff
+  "preparing",  // Being prepared in kitchen
+  "ready",      // Ready for pickup/serving
+  "served",     // Delivered to customer
+  "completed",  // Paid and closed
+  "cancelled",  // Cancelled order
+]);
+```
+</CodeGroup>
+
+### Order Items
+
+```typescript
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    menu_item_id: uuid("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "restrict" }),
+    name: varchar("name", { length: 255 }).notNull(), // snapshot
+    unit_price: integer("unit_price").notNull(), // snapshot in cents
+    quantity: integer("quantity").notNull().default(1),
+    total: integer("total").notNull(), // in cents
+    notes: text("notes"),
+    status: orderItemStatusEnum("status").default("pending").notNull(),
+  },
+  (table) => [index("idx_order_items_order").on(table.order_id)]
+);
+```
+
+<Note>
+  Order items store **snapshots** of the name and price at order time. This ensures historical accuracy even if menu prices change later.
+</Note>
+
+### Order Item Modifiers
+
+```typescript
+export const orderItemModifiers = pgTable("order_item_modifiers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  order_item_id: uuid("order_item_id")
+    .notNull()
+    .references(() => orderItems.id, { onDelete: "cascade" }),
+  modifier_id: uuid("modifier_id")
+    .notNull()
+    .references(() => modifiers.id, { onDelete: "restrict" }),
+  name: varchar("name", { length: 255 }).notNull(), // snapshot
+  price: integer("price").notNull().default(0), // snapshot in cents
+});
+```
+
+## Inventory
+
+<CodeGroup>
+```typescript Inventory Items
+export const inventoryItems = pgTable("inventory_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  branch_id: uuid("branch_id")
+    .notNull()
+    .references(() => branches.id, { onDelete: "cascade" }),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  category_id: uuid("category_id").references(
+    () => inventoryCategories.id,
+    { onDelete: "set null" }
+  ),
+  name: varchar("name", { length: 255 }).notNull(),
+  unit: varchar("unit", { length: 50 }).notNull(),
+  current_stock: numeric("current_stock", { precision: 10, scale: 3 })
+    .default("0")
+    .notNull(),
+  min_stock: numeric("min_stock", { precision: 10, scale: 3 })
+    .default("0")
+    .notNull(),
+  cost_per_unit: integer("cost_per_unit").default(0).notNull(),
+});
+```
+
+```typescript Recipe Ingredients
+export const recipeIngredients = pgTable(
+  "recipe_ingredients",
+  {
+    menu_item_id: uuid("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "cascade" }),
+    inventory_item_id: uuid("inventory_item_id")
+      .notNull()
+      .references(() => inventoryItems.id, { onDelete: "cascade" }),
+    quantity_used: numeric("quantity_used", { 
+      precision: 10, 
+      scale: 3 
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ 
+      columns: [table.menu_item_id, table.inventory_item_id] 
+    }),
+  ]
+);
+```
+
+```typescript Inventory Movements
+export const inventoryMovements = pgTable("inventory_movements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  item_id: uuid("item_id")
+    .notNull()
+    .references(() => inventoryItems.id, { onDelete: "cascade" }),
+  type: inventoryMovementTypeEnum("type").notNull(),
+  quantity: numeric("quantity", { precision: 10, scale: 3 }).notNull(),
+  reference: varchar("reference", { length: 255 }),
+  notes: text("notes"),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  created_by: uuid("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+});
+```
+</CodeGroup>
+
+## Loyalty System
+
+<CodeGroup>
+```typescript Customers
+export const customers = pgTable("customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 20 }),
+  birth_date: date("birth_date"),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+```
+
+```typescript Loyalty Programs
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  points_per_currency_unit: integer("points_per_currency_unit")
+    .default(1)
+    .notNull(),
+  currency_per_point: integer("currency_per_point")
+    .default(100)
+    .notNull(), // in cents
+  is_active: boolean("is_active").default(true).notNull(),
+});
+```
+
+```typescript Customer Loyalty
+export const customerLoyalty = pgTable(
+  "customer_loyalty",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customer_id: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    program_id: uuid("program_id")
+      .notNull()
+      .references(() => loyaltyPrograms.id, { onDelete: "cascade" }),
+    points_balance: integer("points_balance").default(0).notNull(),
+    total_points_earned: integer("total_points_earned")
+      .default(0)
+      .notNull(),
+    tier_id: uuid("tier_id").references(() => loyaltyTiers.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    unique("uq_customer_loyalty_customer_program").on(
+      table.customer_id,
+      table.program_id
+    ),
+  ]
+);
+```
+</CodeGroup>
+
+## Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    organizations ||--o{ branches : has
+    organizations ||--o{ users : has
+    branches ||--o{ tables : has
+    branches ||--o{ menuItems : has
+    branches ||--o{ orders : has
+    tables ||--o{ tableSessions : has
+    tableSessions ||--o{ orders : has
+    menuCategories ||--o{ menuItems : contains
+    menuItems ||--o{ orderItems : references
+    orders ||--o{ orderItems : contains
+    orderItems ||--o{ orderItemModifiers : has
+    menuItems ||--o{ recipeIngredients : uses
+    inventoryItems ||--o{ recipeIngredients : provides
+    users ||--o{ userBranches : assigned_to
+    branches ||--o{ userBranches : assigned_to
+    customers ||--o{ customerLoyalty : enrolled
+    loyaltyPrograms ||--o{ customerLoyalty : has
+```
+
+## Indexes & Performance
+
+### Critical Indexes
+
+```sql
+-- Orders: Frequently queried by branch and status
+CREATE INDEX idx_orders_branch_status 
+  ON orders(branch_id, status);
+
+-- Orders: Date range queries for reports
+CREATE INDEX idx_orders_created_at 
+  ON orders(created_at);
+
+-- Table Sessions: Active sessions by table
+CREATE INDEX idx_sessions_table_status 
+  ON table_sessions(table_id, status);
+
+-- Menu Items: Browse by branch
+CREATE INDEX idx_menu_items_branch 
+  ON menu_items(branch_id);
+```
+
+### Query Patterns
+
+<CodeGroup>
+```typescript Get Active Orders
+import { db } from "@restai/db";
+import { orders } from "@restai/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
+
+const activeOrders = await db
+  .select()
+  .from(orders)
+  .where(
+    and(
+      eq(orders.branch_id, branchId),
+      inArray(orders.status, ["pending", "confirmed", "preparing"])
+    )
+  )
+  .orderBy(orders.created_at);
+```
+
+```typescript Get Order with Items
+import { orders, orderItems, orderItemModifiers } from "@restai/db/schema";
+
+const orderWithItems = await db.query.orders.findFirst({
+  where: eq(orders.id, orderId),
+  with: {
+    items: {
+      with: {
+        modifiers: true,
+      },
+    },
+  },
+});
+```
+
+```typescript Check Inventory
+import { inventoryItems } from "@restai/db/schema";
+import { lt } from "drizzle-orm";
+
+// Items below minimum stock
+const lowStock = await db
+  .select()
+  .from(inventoryItems)
+  .where(
+    and(
+      eq(inventoryItems.branch_id, branchId),
+      lt(inventoryItems.current_stock, inventoryItems.min_stock)
+    )
+  );
+```
+</CodeGroup>
+
+## Database Migrations
+
+<Tabs>
+  <Tab title="Generate Migration">
+    ```bash
+    bun run db:generate
+    ```
+    Generates SQL migration files from schema changes.
+  </Tab>
+  <Tab title="Run Migration">
+    ```bash
+    bun run db:migrate
+    ```
+    Applies pending migrations to the database.
+  </Tab>
+  <Tab title="Push Schema">
+    ```bash
+    bun run db:push
+    ```
+    Directly pushes schema changes (development only).
+  </Tab>
+  <Tab title="Drizzle Studio">
+    ```bash
+    bun run db:studio
+    ```
+    Opens visual database explorer at `https://local.drizzle.studio`.
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+1. **Always Include Tenant IDs:** Every query must filter by `organization_id` and `branch_id`
+2. **Use Transactions:** For operations that modify multiple tables (e.g., creating order with items)
+3. **Snapshot Pricing:** Always copy current prices to order items, never reference menu prices
+4. **Soft Deletes:** Use `is_active` flags instead of hard deletes for audit trail
+5. **Timestamps:** Include `created_at` and `updated_at` on all tables
+6. **Foreign Key Actions:** Use `onDelete: "cascade"` for dependent data, `set null` for references
+
+<Note>
+  Always wrap multi-table operations in database transactions to ensure data consistency.
+</Note>

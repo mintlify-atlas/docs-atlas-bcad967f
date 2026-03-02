@@ -1,0 +1,427 @@
+---
+title: 'Payment Processing'
+description: 'Process payments with support for multiple payment methods, split payments, partial payments, and daily cash reconciliation'
+---
+
+## Overview
+
+The payment system allows you to process customer payments for completed orders. It supports multiple payment methods, partial payments, tips, and provides daily summaries for cash reconciliation.
+
+## Accessing Payments
+
+Navigate to **Payments** from your dashboard.
+
+<Note>
+  Requires `payments:read` and `payments:create` permissions (staff, branch_manager, org_admin).
+</Note>
+
+## Processing a Payment
+
+<Steps>
+  <Step title="Find the Order">
+    The Payments page shows a list of **unpaid orders**:
+    - Order number
+    - Customer name
+    - Total amount
+    - Amount already paid (if partial)
+    - Remaining balance
+    - Table number (if applicable)
+    
+    Select the order you want to process.
+  </Step>
+  
+  <Step title="Enter Payment Amount">
+    The system calculates remaining balance automatically.
+    
+    **Full Payment:**
+    - Amount defaults to remaining balance
+    - One transaction pays the entire order
+    
+    **Partial Payment:**
+    - Enter an amount less than total
+    - Order remains in unpaid list with updated balance
+    - Multiple payments can be applied
+  </Step>
+  
+  <Step title="Select Payment Method">
+    Choose from available methods:
+    - **Cash**: Physical currency
+    - **Card**: Credit/debit card
+    - **Transfer**: Bank transfer or digital payment
+    
+    Each method is tracked separately for reporting.
+  </Step>
+  
+  <Step title="Add Tip (Optional)">
+    Enter tip amount if applicable.
+    
+    Tip is recorded separately from order total.
+  </Step>
+  
+  <Step title="Reference (Optional)">
+    Add payment reference:
+    - Card transaction ID
+    - Bank transfer confirmation
+    - Receipt number
+  </Step>
+  
+  <Step title="Submit Payment">
+    Click **"Process Payment"**
+    
+    Payment is recorded with status `completed` and linked to the order.
+  </Step>
+</Steps>
+
+## Payment Interface
+
+**Payment Dialog:**
+```
+┌─────────────────────────────────┐
+│ Process Payment - Order #1234   │
+├─────────────────────────────────┤
+│ Customer: John Doe              │
+│ Table: 5                        │
+│                                 │
+│ Order Total:      $50.00        │
+│ Already Paid:     $20.00        │
+│ Remaining:        $30.00        │
+├─────────────────────────────────┤
+│ Payment Amount: [____$30.00___] │
+│                                 │
+│ Method: ⦿ Cash                  │
+│         ○ Card                  │
+│         ○ Transfer              │
+│                                 │
+│ Tip: [____$5.00___] (optional)  │
+│                                 │
+│ Reference: [_________________]  │
+│                                 │
+│        [Cancel] [Process]       │
+└─────────────────────────────────┘
+```
+
+## Payment Methods
+
+### Cash Payments
+
+**Workflow:**
+1. Customer hands cash to staff
+2. Staff counts cash
+3. Staff processes payment in system
+4. System records cash payment
+5. Staff provides change and receipt
+
+**Tracking:**
+- Total cash collected tracked in daily summary
+- Used for end-of-day cash reconciliation
+
+### Card Payments
+
+**Workflow:**
+1. Customer provides card
+2. Staff processes card on terminal
+3. Transaction approved
+4. Staff enters payment in system
+5. Reference field stores transaction ID
+
+<Tip>
+  Record the card transaction ID in the reference field for easier reconciliation if disputes arise.
+</Tip>
+
+### Bank Transfers
+
+**Workflow:**
+1. Customer initiates transfer
+2. Customer shows transfer confirmation
+3. Staff verifies transfer details
+4. Staff processes payment in system
+5. Reference field stores confirmation number
+
+## Partial Payments
+
+Allow customers to split payment across multiple transactions:
+
+**Example:**
+```
+Order #1234 Total: $100.00
+
+Payment 1:
+- Method: Cash
+- Amount: $50.00
+- Status: Completed
+
+Remaining: $50.00
+
+Payment 2:
+- Method: Card
+- Amount: $50.00
+- Status: Completed
+
+Remaining: $0.00 ✓ Fully Paid
+```
+
+**Use Cases:**
+- **Split Bill**: Friends paying separately
+- **Mixed Payment**: Part cash, part card
+- **Installments**: Partial payment now, rest later
+
+<Note>
+  The order remains in the unpaid orders list until the sum of all payments equals or exceeds the order total.
+</Note>
+
+## Payment Status
+
+Each payment has a status:
+
+- **Completed**: Payment successfully processed
+- **Pending**: (Future) Payment initiated but not confirmed
+- **Failed**: (Future) Payment attempted but failed
+
+<Note>
+  Currently, all payments are created with `completed` status. Pending/failed states are reserved for future payment gateway integrations.
+</Note>
+
+## Tips
+
+### Recording Tips
+
+Tips are recorded separately from order amount:
+
+```
+Payment Breakdown:
+Order Amount: $50.00
+Tip:          $7.50
+Total Paid:   $57.50
+```
+
+### Tip Reporting
+
+Daily summary shows:
+- Total tips collected
+- Tips by payment method
+- Average tip percentage
+
+**View Tips:**
+Go to **Payments** > **Summary** to see tip totals.
+
+## Daily Payment Summary
+
+View a summary of all payments for the current day.
+
+### Accessing Summary
+
+Navigate to **Payments** > **Summary**
+
+**Shows:**
+- Total revenue
+- Breakdown by payment method
+- Total tips
+- Number of transactions
+- Average transaction value
+
+**Example Summary:**
+```
+┌─────────────────────────────────┐
+│  Daily Payment Summary          │
+│  March 15, 2024                 │
+├─────────────────────────────────┤
+│ Total Revenue:      $2,450.00   │
+│ Total Tips:           $367.50   │
+│ Transactions:              47   │
+│ Avg Transaction:       $52.13   │
+├─────────────────────────────────┤
+│ By Method:                      │
+│                                 │
+│ Cash:        $980.00 (40%)      │
+│ Card:      $1,225.00 (50%)      │
+│ Transfer:    $245.00 (10%)      │
+└─────────────────────────────────┘
+```
+
+<Tip>
+  Use this summary at the end of your shift to verify cash drawer contents match the cash payment total.
+</Tip>
+
+## Cash Reconciliation
+
+### End-of-Day Process
+
+<Steps>
+  <Step title="View Daily Summary">
+    Open Payments > Summary for today's date.
+  </Step>
+  
+  <Step title="Count Cash Drawer">
+    Physically count all cash in the register.
+  </Step>
+  
+  <Step title="Compare Totals">
+    Compare physical cash count to "Cash" total in summary.
+    
+    **Expected Cash = Cash Payments - Starting Cash**
+  </Step>
+  
+  <Step title="Resolve Discrepancies">
+    If counts don't match:
+    - Recount cash
+    - Review cash payment records
+    - Check for unrecorded transactions
+    - Document over/short amount
+  </Step>
+  
+  <Step title="Prepare Deposit">
+    Prepare cash deposit based on summary.
+    
+    Keep starting cash for next shift.
+  </Step>
+</Steps>
+
+### Cash Over/Short
+
+If cash drawer doesn't match:
+
+**Cash Over:**
+- Physical cash > system total
+- Possible causes: Unrecorded sale, price error
+- Action: Investigate, document excess
+
+**Cash Short:**
+- Physical cash < system total
+- Possible causes: Incorrect change given, theft
+- Action: Investigate, document shortage
+
+## Payment History
+
+View all payments with filtering:
+
+### Filters Available
+
+- **Date Range**: Specific dates or range
+- **Payment Method**: Cash, Card, Transfer
+- **Order Number**: Find payments for specific order
+- **Amount Range**: Min/max amount
+
+### Payment List
+
+Displays:
+- Payment ID
+- Date/Time
+- Order number
+- Amount
+- Method
+- Tip
+- Reference
+- Status
+
+**Actions:**
+- View receipt
+- View order details
+- (Future) Refund payment
+
+## Receipts
+
+Generate receipts for customers:
+
+1. After processing payment, receipt is available
+2. Click "Print Receipt" or "Email Receipt"
+3. Receipt includes:
+   - Restaurant name and branch
+   - Date and time
+   - Order number
+   - Itemized order
+   - Subtotal, tax, total
+   - Payment method
+   - Tip amount
+   - Receipt number
+
+<Note>
+  Receipt generation and printing features are managed by your browser's print functionality. Configure thermal printer settings in browser print dialog.
+</Note>
+
+## Integration with Orders
+
+Payments are tightly integrated with orders:
+
+**Order Payment Status:**
+- **Unpaid**: No payments or payments < total
+- **Partial**: Some payments applied, balance remains
+- **Paid**: Sum of payments ≥ order total
+
+**Where Payment Status Shows:**
+- Orders list (badge)
+- Order detail page
+- Kitchen display (optional)
+- Customer order tracking (optional)
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Record Immediately" icon="clock">
+    Process payments in the system right away, not at end of shift. Prevents errors and lost transactions.
+  </Card>
+  
+  <Card title="Use References" icon="hashtag">
+    Always record card transaction IDs and transfer confirmations for easier dispute resolution.
+  </Card>
+  
+  <Card title="Count Cash Twice" icon="calculator">
+    When reconciling, count physical cash twice to ensure accuracy.
+  </Card>
+  
+  <Card title="Daily Reconciliation" icon="check-square">
+    Reconcile cash drawer daily, not weekly. Makes finding errors easier.
+  </Card>
+</CardGroup>
+
+## Advanced Features
+
+### Split by Item (Future)
+
+Allow splitting payment based on specific items:
+- Customer A pays for their burger
+- Customer B pays for their salad
+- System tracks who paid for what
+
+### Payment Gateway Integration (Future)
+
+Direct integration with payment processors:
+- Customers pay via QR code
+- Payment processed automatically
+- Reduces manual entry
+- Instant confirmation
+
+### Refunds (Future)
+
+Process refunds for cancelled orders:
+- Select payment to refund
+- Enter refund amount
+- Process refund through original method
+- Record refund transaction
+
+## Reports
+
+Payment data feeds into reports:
+
+**Revenue Reports:**
+- Daily, weekly, monthly revenue
+- Revenue by payment method
+- Tip analysis
+
+**Payment Method Analysis:**
+- Percentage breakdown
+- Trends over time
+- Method preference by customer segment
+
+**Access Reports:**
+Navigate to **Reports** > **Sales** or **Reports** > **Payments**
+
+## Multi-Branch Payments
+
+<Note>
+  Payments are **branch-scoped**. Each branch tracks its own payments and reconciliation.
+</Note>
+
+**Organization-Level View:**
+- Org admins can see aggregated payment data across all branches
+- Useful for multi-location finance reporting
+- Access via Reports > Organization Summary

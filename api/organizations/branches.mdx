@@ -1,0 +1,363 @@
+---
+title: "Branch Management"
+description: "Manage branches within an organization. Branches represent physical locations or outlets of your restaurant business."
+---
+
+## Overview
+
+Branches represent individual locations or outlets within an organization. Each branch can have its own menu, tables, staff, and settings while sharing the organization's overall configuration.
+
+## Base URL
+
+```
+https://api.restai.com/v1/branches
+```
+
+## Authentication
+
+All branch endpoints require:
+- Bearer token authentication
+- Tenant middleware (automatically scopes to current organization)
+
+```bash
+Authorization: Bearer <your_token>
+```
+
+## Permissions
+
+- `branch:read` - View branches
+- `branch:create` - Create new branches
+- `branch:update` - Modify branch details
+
+## Branch Object
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier for the branch
+</ResponseField>
+
+<ResponseField name="organization_id" type="string (uuid)">
+  ID of the parent organization
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Branch name (2-255 characters)
+</ResponseField>
+
+<ResponseField name="slug" type="string">
+  URL-friendly identifier (lowercase letters, numbers, hyphens only)
+</ResponseField>
+
+<ResponseField name="address" type="string">
+  Physical address (max 500 characters)
+</ResponseField>
+
+<ResponseField name="phone" type="string">
+  Contact phone number (max 20 characters)
+</ResponseField>
+
+<ResponseField name="timezone" type="string">
+  IANA timezone identifier (e.g., "America/Lima")
+</ResponseField>
+
+<ResponseField name="currency" type="string">
+  ISO 4217 currency code (3 characters, e.g., "PEN")
+</ResponseField>
+
+<ResponseField name="tax_rate" type="integer">
+  Tax rate in basis points (e.g., 1800 = 18%)
+</ResponseField>
+
+<ResponseField name="created_at" type="timestamp">
+  When the branch was created
+</ResponseField>
+
+<ResponseField name="updated_at" type="timestamp">
+  When the branch was last updated
+</ResponseField>
+
+## Endpoints
+
+### List Branches
+
+<Card title="GET /branches" icon="list">
+  Retrieve all branches for the current organization
+</Card>
+
+**Required Permission:** `branch:read`
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/branches \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+      "name": "Sucursal Centro",
+      "slug": "centro",
+      "address": "Av. Principal 123, Lima",
+      "phone": "+51 999 888 777",
+      "timezone": "America/Lima",
+      "currency": "PEN",
+      "tax_rate": 1800,
+      "created_at": "2024-01-20T10:00:00Z",
+      "updated_at": "2024-02-15T14:30:00Z"
+    }
+  ]
+}
+```
+
+### Create Branch
+
+<Card title="POST /branches" icon="plus">
+  Create a new branch in the current organization
+</Card>
+
+**Required Permission:** `branch:create`
+
+**Body Parameters:**
+
+<ParamField body="name" type="string" required>
+  Branch name (2-255 characters)
+</ParamField>
+
+<ParamField body="slug" type="string" required>
+  URL-friendly identifier (2-100 characters, lowercase letters, numbers, and hyphens only)
+</ParamField>
+
+<ParamField body="address" type="string">
+  Physical address (max 500 characters)
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Contact phone number (max 20 characters)
+</ParamField>
+
+<ParamField body="timezone" type="string" default="America/Lima">
+  IANA timezone identifier
+</ParamField>
+
+<ParamField body="currency" type="string" default="PEN">
+  ISO 4217 currency code (exactly 3 characters)
+</ParamField>
+
+<ParamField body="taxRate" type="integer" default="1800">
+  Tax rate in basis points (0-10000). Example: 1800 = 18%
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X POST https://api.restai.com/v1/branches \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Sucursal Miraflores",
+    "slug": "miraflores",
+    "address": "Av. Larco 450, Miraflores, Lima",
+    "phone": "+51 999 777 888",
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "taxRate": 1800
+  }'
+```
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "660e9511-f39c-52e5-b827-557766551111",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Sucursal Miraflores",
+    "slug": "miraflores",
+    "address": "Av. Larco 450, Miraflores, Lima",
+    "phone": "+51 999 777 888",
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "tax_rate": 1800,
+    "created_at": "2024-03-02T10:30:00Z",
+    "updated_at": "2024-03-02T10:30:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+```json
+// 409 Conflict - Slug already exists
+{
+  "success": false,
+  "error": {
+    "code": "CONFLICT",
+    "message": "El slug de sucursal ya existe"
+  }
+}
+```
+
+### Get Branch
+
+<Card title="GET /branches/:id" icon="building">
+  Retrieve a specific branch by ID
+</Card>
+
+**Required Permission:** `branch:read`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Branch ID
+</ParamField>
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/branches/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Sucursal Centro",
+    "slug": "centro",
+    "address": "Av. Principal 123, Lima",
+    "phone": "+51 999 888 777",
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "tax_rate": 1800,
+    "created_at": "2024-01-20T10:00:00Z",
+    "updated_at": "2024-02-15T14:30:00Z"
+  }
+}
+```
+
+**Error Response:**
+
+```json
+// 404 Not Found
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Sucursal no encontrada"
+  }
+}
+```
+
+### Update Branch
+
+<Card title="PATCH /branches/:id" icon="pen-to-square">
+  Update branch details. All fields are optional.
+</Card>
+
+**Required Permission:** `branch:update`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Branch ID
+</ParamField>
+
+**Body Parameters (all optional):**
+
+<ParamField body="name" type="string">
+  Branch name (2-255 characters)
+</ParamField>
+
+<ParamField body="slug" type="string">
+  URL-friendly identifier (2-100 characters)
+</ParamField>
+
+<ParamField body="address" type="string">
+  Physical address (max 500 characters)
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Contact phone number (max 20 characters)
+</ParamField>
+
+<ParamField body="timezone" type="string">
+  IANA timezone identifier
+</ParamField>
+
+<ParamField body="currency" type="string">
+  ISO 4217 currency code (3 characters)
+</ParamField>
+
+<ParamField body="taxRate" type="integer">
+  Tax rate in basis points (0-10000)
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/branches/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Sucursal Centro - Plaza Mayor",
+    "phone": "+51 999 888 999",
+    "taxRate": 1600
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Sucursal Centro - Plaza Mayor",
+    "slug": "centro",
+    "address": "Av. Principal 123, Lima",
+    "phone": "+51 999 888 999",
+    "timezone": "America/Lima",
+    "currency": "PEN",
+    "tax_rate": 1600,
+    "created_at": "2024-01-20T10:00:00Z",
+    "updated_at": "2024-03-02T11:00:00Z"
+  }
+}
+```
+
+## Tax Rate Format
+
+The `tax_rate` field is stored in **basis points** to avoid floating-point precision issues:
+
+- 1 basis point = 0.01%
+- 1800 basis points = 18%
+- 1600 basis points = 16%
+- To convert: tax_percentage * 100 = tax_rate
+
+<Note>
+  When displaying tax rates to users, divide the `tax_rate` by 100 to get the percentage.
+</Note>
+
+## Slug Uniqueness
+
+The `slug` field must be unique within an organization. It's commonly used for:
+
+- Creating user-friendly URLs
+- QR code generation
+- Branch identification in customer-facing interfaces
+
+<Warning>
+  Changing a branch slug may break existing QR codes and customer links. Update with caution.
+</Warning>

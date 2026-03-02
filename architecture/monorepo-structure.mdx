@@ -1,0 +1,540 @@
+---
+title: Monorepo Structure
+description: Understanding RestAI's Turborepo workspace organization, shared packages, and build configuration for efficient development.
+---
+
+## Overview
+
+RestAI uses **Turborepo** with **Bun workspaces** to manage a monorepo containing multiple applications and shared packages. This architecture enables code reuse, consistent tooling, and efficient builds across the entire codebase.
+
+## Directory Structure
+
+```
+restai/
+├── apps/
+│   ├── api/                    # Backend API server
+│   │   ├── src/
+│   │   │   ├── routes/         # API route handlers
+│   │   │   ├── middleware/     # Auth, CORS, logging
+│   │   │   ├── services/       # Business logic
+│   │   │   ├── ws/             # WebSocket handlers
+│   │   │   ├── lib/            # Utilities (JWT, Redis, etc.)
+│   │   │   ├── app.ts          # Hono app setup
+│   │   │   └── index.ts        # Entry point
+│   │   └── package.json
+│   │
+│   └── web/                    # Next.js frontend
+│       ├── app/                # App Router pages
+│       ├── components/         # React components
+│       ├── lib/                # Client utilities
+│       ├── hooks/              # Custom React hooks
+│       └── package.json
+│
+├── packages/
+│   ├── db/                     # Database layer
+│   │   ├── src/
+│   │   │   ├── schema/         # Drizzle schema definitions
+│   │   │   ├── index.ts        # DB connection
+│   │   │   └── seed.ts         # Sample data
+│   │   ├── drizzle.config.ts   # Drizzle Kit config
+│   │   └── package.json
+│   │
+│   ├── ui/                     # Shared UI components
+│   │   ├── src/
+│   │   │   └── components/     # shadcn/ui components
+│   │   └── package.json
+│   │
+│   ├── validators/             # Shared Zod schemas
+│   │   ├── src/
+│   │   │   └── index.ts        # Validation schemas
+│   │   └── package.json
+│   │
+│   ├── types/                  # Shared TypeScript types
+│   │   ├── src/
+│   │   │   └── index.ts        # Type definitions
+│   │   └── package.json
+│   │
+│   └── config/                 # Shared configuration
+│       ├── src/
+│       │   └── index.ts        # Constants, env vars
+│       └── package.json
+│
+├── package.json                # Root package.json
+├── turbo.json                  # Turborepo configuration
+├── bun.lockb                   # Bun lockfile
+└── docker-compose.yml          # Redis container
+```
+
+## Workspace Configuration
+
+### Root package.json
+
+<CodeGroup>
+```json package.json
+{
+  "name": "restai",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "clean": "turbo clean",
+    "db:generate": "bun run --filter @restai/db generate",
+    "db:migrate": "bun run --filter @restai/db migrate",
+    "db:push": "bun run --filter @restai/db push",
+    "db:seed": "bun run --filter @restai/db seed",
+    "db:studio": "bun run --filter @restai/db studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0"
+  },
+  "packageManager": "bun@1.3.8"
+}
+```
+
+```json turbo.json
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["**/.env.*local"],
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "clean": {
+      "cache": false
+    }
+  }
+}
+```
+</CodeGroup>
+
+<Note>
+  The `^build` dependency ensures packages are built before apps that depend on them.
+</Note>
+
+## Applications
+
+### API Server (`apps/api`)
+
+The backend API built with Hono and Bun.
+
+<Tabs>
+  <Tab title="Overview">
+    **Key Features:**
+    - RESTful API endpoints
+    - WebSocket server for real-time updates
+    - JWT authentication
+    - File upload handling (R2)
+    - Redis integration for caching and pub/sub
+
+    **Port:** 3001
+  </Tab>
+  <Tab title="package.json">
+    ```json
+    {
+      "name": "@restai/api",
+      "version": "0.0.1",
+      "private": true,
+      "type": "module",
+      "scripts": {
+        "dev": "bun run --watch src/index.ts",
+        "build": "bun build src/index.ts --outdir dist --target bun",
+        "start": "bun run dist/index.js",
+        "clean": "rm -rf dist"
+      },
+      "dependencies": {
+        "@aws-sdk/client-s3": "^3.700.0",
+        "@hono/zod-validator": "^0.5.0",
+        "@node-rs/argon2": "^2.0.2",
+        "@restai/config": "workspace:*",
+        "@restai/db": "workspace:*",
+        "@restai/types": "workspace:*",
+        "@restai/validators": "workspace:*",
+        "drizzle-orm": "^0.44.0",
+        "hono": "^4.7.0",
+        "ioredis": "^5.6.0",
+        "pino": "^9.6.0",
+        "zod": "^3.24.0"
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Dependencies">
+    **Workspace Dependencies:**
+    - `@restai/config` - Shared configuration
+    - `@restai/db` - Database schema and queries
+    - `@restai/types` - TypeScript types
+    - `@restai/validators` - Zod validation schemas
+
+    **External Dependencies:**
+    - `hono` - Web framework
+    - `drizzle-orm` - Database ORM
+    - `ioredis` - Redis client
+    - `@node-rs/argon2` - Password hashing
+    - `@aws-sdk/client-s3` - S3 (R2) uploads
+  </Tab>
+</Tabs>
+
+### Web Application (`apps/web`)
+
+The Next.js frontend for admin dashboard and customer interface.
+
+<Tabs>
+  <Tab title="Overview">
+    **Key Features:**
+    - Admin dashboard (POS, orders, menu management)
+    - Customer QR code flow
+    - Real-time WebSocket integration
+    - Form validation with React Hook Form + Zod
+    - TanStack Query for server state
+
+    **Port:** 3000
+  </Tab>
+  <Tab title="package.json">
+    ```json
+    {
+      "name": "@restai/web",
+      "version": "0.0.1",
+      "private": true,
+      "type": "module",
+      "scripts": {
+        "dev": "next dev --port 3000",
+        "build": "next build",
+        "start": "next start",
+        "clean": "rm -rf .next"
+      },
+      "dependencies": {
+        "@hookform/resolvers": "^5.0.0",
+        "@restai/config": "workspace:*",
+        "@restai/types": "workspace:*",
+        "@restai/ui": "workspace:*",
+        "@restai/validators": "workspace:*",
+        "@tanstack/react-query": "^5.69.0",
+        "next": "^16.1.6",
+        "react": "^19.2.4",
+        "react-hook-form": "^7.55.0",
+        "zustand": "^5.0.0"
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Dependencies">
+    **Workspace Dependencies:**
+    - `@restai/config` - Shared configuration
+    - `@restai/types` - TypeScript types
+    - `@restai/ui` - Shared UI components
+    - `@restai/validators` - Form validation schemas
+
+    **External Dependencies:**
+    - `next` - React framework
+    - `@tanstack/react-query` - Server state management
+    - `react-hook-form` - Form handling
+    - `zustand` - Client state management
+  </Tab>
+</Tabs>
+
+## Shared Packages
+
+### Database Package (`packages/db`)
+
+Drizzle ORM schema definitions and database utilities.
+
+<CodeGroup>
+```json package.json
+{
+  "name": "@restai/db",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate": "drizzle-kit migrate",
+    "push": "drizzle-kit push",
+    "studio": "drizzle-kit studio",
+    "seed": "bun run src/seed.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "drizzle-orm": "^0.44.0",
+    "drizzle-zod": "^0.7.0",
+    "postgres": "^3.4.5",
+    "zod": "^3.24.0"
+  }
+}
+```
+
+```typescript Usage Example
+// Import database connection
+import { db } from "@restai/db";
+
+// Import schema tables
+import { orders, orderItems } from "@restai/db/schema";
+
+// Use in queries
+const result = await db
+  .select()
+  .from(orders)
+  .where(eq(orders.branch_id, branchId));
+```
+</CodeGroup>
+
+### UI Package (`packages/ui`)
+
+Shared React components built with shadcn/ui and Radix UI.
+
+<CodeGroup>
+```json package.json
+{
+  "name": "@restai/ui",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components/*": "./src/components/*.tsx"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-select": "^2.2.6",
+    "@radix-ui/react-tabs": "^1.1.13",
+    "class-variance-authority": "^0.7.1",
+    "lucide-react": "^0.475.0",
+    "tailwind-merge": "^3.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
+```
+
+```tsx Usage Example
+// Import shared components
+import { Button } from "@restai/ui/components/button";
+import { Dialog } from "@restai/ui/components/dialog";
+import { Select } from "@restai/ui/components/select";
+
+export function MyComponent() {
+  return (
+    <Dialog>
+      <Select />
+      <Button>Submit</Button>
+    </Dialog>
+  );
+}
+```
+</CodeGroup>
+
+### Validators Package (`packages/validators`)
+
+Shared Zod validation schemas for forms and API requests.
+
+<CodeGroup>
+```json package.json
+{
+  "name": "@restai/validators",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.0"
+  }
+}
+```
+
+```typescript Usage Example
+import { createOrderSchema, loginSchema } from "@restai/validators";
+
+// Use in API
+app.post("/orders", zValidator("json", createOrderSchema), async (c) => {
+  const data = c.req.valid("json");
+  // data is fully typed
+});
+
+// Use in forms
+const form = useForm({
+  resolver: zodResolver(loginSchema),
+});
+```
+</CodeGroup>
+
+### Types Package (`packages/types`)
+
+Shared TypeScript type definitions.
+
+```typescript
+// Common types shared across frontend and backend
+export type UserRole = 
+  | "super_admin" 
+  | "org_admin" 
+  | "branch_manager" 
+  | "cashier" 
+  | "waiter" 
+  | "kitchen";
+
+export type OrderStatus = 
+  | "pending" 
+  | "confirmed" 
+  | "preparing" 
+  | "ready" 
+  | "served" 
+  | "completed" 
+  | "cancelled";
+```
+
+### Config Package (`packages/config`)
+
+Shared configuration and constants.
+
+```typescript
+export const APP_NAME = "RestAI";
+export const DEFAULT_TIMEZONE = "America/Lima";
+export const DEFAULT_CURRENCY = "PEN";
+export const DEFAULT_TAX_RATE = 1800; // 18.00%
+```
+
+## Build Pipeline
+
+### Task Dependencies
+
+Turborepo automatically handles the build order:
+
+```
+1. Shared packages build first:
+   @restai/types → @restai/validators → @restai/config → @restai/db → @restai/ui
+
+2. Applications build after their dependencies:
+   @restai/api (depends on: db, types, validators, config)
+   @restai/web (depends on: ui, types, validators, config)
+```
+
+### Development Workflow
+
+<Tabs>
+  <Tab title="Start All Apps">
+    ```bash
+    # Start both API and Web in parallel
+    bun run dev
+    ```
+    Turborepo runs both `apps/api:dev` and `apps/web:dev` concurrently.
+  </Tab>
+  <Tab title="Start Single App">
+    ```bash
+    # Start only the API
+    bun run --filter @restai/api dev
+
+    # Start only the Web app
+    bun run --filter @restai/web dev
+    ```
+  </Tab>
+  <Tab title="Build for Production">
+    ```bash
+    # Build all packages and apps
+    bun run build
+
+    # Build outputs:
+    # - apps/api/dist/
+    # - apps/web/.next/
+    ```
+  </Tab>
+</Tabs>
+
+## Workspace Benefits
+
+### Code Reuse
+- Shared validation logic between frontend and backend
+- Consistent UI components across all pages
+- Single source of truth for types
+
+### Type Safety
+- Database schema changes automatically propagate
+- API request/response types shared with frontend
+- Catch breaking changes at build time
+
+### Developer Experience
+- Hot module replacement across all packages
+- Instant feedback on type errors
+- Single command to start entire stack
+
+### Build Optimization
+- Turborepo caches build outputs
+- Only rebuilds changed packages
+- Parallel execution of independent tasks
+
+## Adding a New Package
+
+<Steps>
+  <Step title="Create package directory">
+    ```bash
+    mkdir -p packages/my-package/src
+    cd packages/my-package
+    ```
+  </Step>
+  <Step title="Create package.json">
+    ```json
+    {
+      "name": "@restai/my-package",
+      "version": "0.0.1",
+      "private": true,
+      "type": "module",
+      "exports": {
+        ".": "./src/index.ts"
+      },
+      "devDependencies": {
+        "typescript": "^5.8.0"
+      }
+    }
+    ```
+  </Step>
+  <Step title="Create entry file">
+    ```typescript
+    // src/index.ts
+    export const myFunction = () => {
+      return "Hello from my-package";
+    };
+    ```
+  </Step>
+  <Step title="Use in other packages">
+    ```json
+    // In apps/api/package.json
+    {
+      "dependencies": {
+        "@restai/my-package": "workspace:*"
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+## Best Practices
+
+1. **Version Consistency:** Use `workspace:*` for internal dependencies
+2. **Type Exports:** Always export types from packages for consumer use
+3. **Barrel Exports:** Use `index.ts` to re-export from subdirectories
+4. **Peer Dependencies:** Mark framework packages (React, Next.js) as peers in shared packages
+5. **Build Outputs:** Configure `.gitignore` to exclude `dist/`, `.next/`, etc.
+
+<Note>
+  When adding external dependencies, install them at the package level (not root) unless they're truly global dev tools.
+</Note>

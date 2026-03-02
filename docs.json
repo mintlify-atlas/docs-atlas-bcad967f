@@ -1,122 +1,149 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "RestAI",
+  "theme": "maple",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#ea580c",
+    "light": "#fb923c",
+    "dark": "#c2410c"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/EijunnN/restai"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/EijunnN/restai"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Features",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "features/multi-tenant",
+              "features/qr-ordering",
+              "features/pos-system",
+              "features/kitchen-management",
+              "features/inventory-tracking",
+              "features/payments",
+              "features/loyalty-program",
+              "features/reporting"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Deployment",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "deployment/docker",
+              "deployment/environment-variables",
+              "deployment/database-setup",
+              "deployment/security"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Architecture",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "architecture/overview",
+              "architecture/monorepo-structure",
+              "architecture/database-schema",
+              "architecture/realtime-websockets"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Authentication",
             "pages": [
-              "api-reference/introduction"
+              "api/auth/overview",
+              "api/auth/login",
+              "api/auth/register",
+              "api/auth/refresh-token"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Organizations & Branches",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/organizations/overview",
+              "api/organizations/branches",
+              "api/organizations/settings"
+            ]
+          },
+          {
+            "group": "Menu Management",
+            "pages": [
+              "api/menu/overview",
+              "api/menu/categories",
+              "api/menu/items",
+              "api/menu/modifiers"
+            ]
+          },
+          {
+            "group": "Orders & Kitchen",
+            "pages": [
+              "api/orders/overview",
+              "api/orders/create",
+              "api/orders/update-status",
+              "api/kitchen/overview"
+            ]
+          },
+          {
+            "group": "Tables & Customer Flow",
+            "pages": [
+              "api/tables/overview",
+              "api/tables/sessions",
+              "api/customer/join-session",
+              "api/customer/request-access"
+            ]
+          },
+          {
+            "group": "Payments & Invoices",
+            "pages": [
+              "api/payments/overview",
+              "api/payments/process",
+              "api/invoices/overview"
+            ]
+          },
+          {
+            "group": "Inventory",
+            "pages": [
+              "api/inventory/overview",
+              "api/inventory/items",
+              "api/inventory/deductions"
+            ]
+          },
+          {
+            "group": "Loyalty & Coupons",
+            "pages": [
+              "api/loyalty/overview",
+              "api/loyalty/customers",
+              "api/coupons/overview"
+            ]
+          },
+          {
+            "group": "Staff & Reports",
+            "pages": [
+              "api/staff/overview",
+              "api/reports/overview"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

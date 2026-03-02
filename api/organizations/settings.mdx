@@ -1,0 +1,246 @@
+---
+title: "Organization Settings"
+description: "Configure organization-level settings including display preferences, business rules, and system behavior."
+---
+
+## Overview
+
+Organization settings allow you to customize the behavior and appearance of your RestAI instance. Settings are stored as a flexible JSON object that can contain any configuration values your application needs.
+
+## Updating Settings
+
+Settings are updated using the PATCH endpoint on the organization resource:
+
+```bash
+PATCH /v1/orgs/:id
+```
+
+**Required Permission:** `org:update`
+
+## Common Settings
+
+While the `settings` field accepts any JSON object, here are commonly used configuration options:
+
+### Business Settings
+
+<ParamField body="settings.timezone" type="string">
+  Default timezone for the organization (IANA format)
+  
+  Example: `"America/Lima"`, `"America/New_York"`
+</ParamField>
+
+<ParamField body="settings.currency" type="string">
+  Default currency for the organization (ISO 4217)
+  
+  Example: `"PEN"`, `"USD"`, `"EUR"`
+</ParamField>
+
+<ParamField body="settings.tax_included" type="boolean">
+  Whether prices include tax by default
+  
+  Example: `true` or `false`
+</ParamField>
+
+<ParamField body="settings.default_language" type="string">
+  Default language for the organization
+  
+  Example: `"es"`, `"en"`
+</ParamField>
+
+### Display Settings
+
+<ParamField body="settings.brand_color" type="string">
+  Primary brand color (hex format)
+  
+  Example: `"#FF6B35"`
+</ParamField>
+
+<ParamField body="settings.logo_position" type="string">
+  Logo position in customer-facing interfaces
+  
+  Options: `"left"`, `"center"`, `"right"`
+</ParamField>
+
+<ParamField body="settings.show_preparation_time" type="boolean">
+  Display estimated preparation time to customers
+</ParamField>
+
+### Operational Settings
+
+<ParamField body="settings.enable_reservations" type="boolean">
+  Allow customers to make table reservations
+</ParamField>
+
+<ParamField body="settings.enable_delivery" type="boolean">
+  Enable delivery order type
+</ParamField>
+
+<ParamField body="settings.enable_takeout" type="boolean">
+  Enable takeout order type
+</ParamField>
+
+<ParamField body="settings.auto_print_orders" type="boolean">
+  Automatically print orders to kitchen
+</ParamField>
+
+<ParamField body="settings.require_customer_name" type="boolean">
+  Make customer name required for orders
+</ParamField>
+
+### Notification Settings
+
+<ParamField body="settings.notification_email" type="string">
+  Email address for system notifications
+</ParamField>
+
+<ParamField body="settings.order_notifications" type="boolean">
+  Send notifications for new orders
+</ParamField>
+
+<ParamField body="settings.low_stock_alerts" type="boolean">
+  Send alerts when inventory is low
+</ParamField>
+
+## Example: Update Organization Settings
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Restaurante El Buen Sabor",
+    "logo_url": "https://example.com/logo.png",
+    "settings": {
+      "timezone": "America/Lima",
+      "currency": "PEN",
+      "tax_included": true,
+      "default_language": "es",
+      "brand_color": "#FF6B35",
+      "enable_reservations": true,
+      "enable_delivery": true,
+      "enable_takeout": true,
+      "auto_print_orders": false,
+      "require_customer_name": true,
+      "notification_email": "admin@example.com",
+      "order_notifications": true,
+      "low_stock_alerts": true,
+      "show_preparation_time": true
+    }
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Restaurante El Buen Sabor",
+    "logo_url": "https://example.com/logo.png",
+    "settings": {
+      "timezone": "America/Lima",
+      "currency": "PEN",
+      "tax_included": true,
+      "default_language": "es",
+      "brand_color": "#FF6B35",
+      "enable_reservations": true,
+      "enable_delivery": true,
+      "enable_takeout": true,
+      "auto_print_orders": false,
+      "require_customer_name": true,
+      "notification_email": "admin@example.com",
+      "order_notifications": true,
+      "low_stock_alerts": true,
+      "show_preparation_time": true
+    },
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-03-02T12:00:00Z"
+  }
+}
+```
+
+## Example: Partial Settings Update
+
+You can update individual settings without affecting others:
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "settings": {
+      "brand_color": "#2C3E50",
+      "enable_delivery": false
+    }
+  }'
+```
+
+<Warning>
+  The entire `settings` object is replaced when updated. Make sure to include all settings you want to preserve, or retrieve the current settings first and merge your changes.
+</Warning>
+
+## Logo Management
+
+The organization logo is managed via the `logo_url` field at the root level:
+
+**Update Logo:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "logo_url": "https://cdn.example.com/logos/new-logo.png"
+  }'
+```
+
+**Remove Logo:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "logo_url": null
+  }'
+```
+
+## Best Practices
+
+<Tip>
+  **Version your settings schema**: As your application evolves, maintain backward compatibility with older settings structures.
+</Tip>
+
+<Tip>
+  **Use typed settings**: In your application code, define TypeScript interfaces for your settings to ensure type safety.
+</Tip>
+
+<Tip>
+  **Validate settings**: Implement validation logic to ensure settings contain valid values before saving.
+</Tip>
+
+<Tip>
+  **Document custom settings**: Keep internal documentation of any custom settings your application uses.
+</Tip>
+
+## Validation Rules
+
+- `name`: 2-255 characters
+- `logo_url`: Must be a valid URL or null
+- `settings`: Any valid JSON object
+
+## Related Endpoints
+
+<CardGroup cols={2}>
+  <Card title="Organizations" icon="building" href="/api/organizations/overview">
+    View all organization endpoints
+  </Card>
+  <Card title="Branches" icon="code-branch" href="/api/organizations/branches">
+    Branch-level settings
+  </Card>
+</CardGroup>

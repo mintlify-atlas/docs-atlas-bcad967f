@@ -1,0 +1,232 @@
+---
+title: "Organizations API"
+description: "Manage organizations in the RestAI platform. Organizations are top-level entities that contain branches, users, and all business data."
+---
+
+## Overview
+
+The Organizations API allows you to manage organizations within the RestAI platform. Organizations represent the top-level entity in the system hierarchy and contain branches, users, menus, and other business resources.
+
+## Base URL
+
+```
+https://api.restai.com/v1/orgs
+```
+
+## Authentication
+
+All organization endpoints require authentication via Bearer token:
+
+```bash
+Authorization: Bearer <your_token>
+```
+
+## Permissions
+
+Organization endpoints require specific permissions:
+
+- `org:read` - View organization details
+- `org:update` - Modify organization settings
+- `org:create` - Create new organizations (super_admin only)
+
+## Organization Object
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier for the organization
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Organization name (2-255 characters)
+</ResponseField>
+
+<ResponseField name="logo_url" type="string" nullable>
+  URL to the organization's logo image
+</ResponseField>
+
+<ResponseField name="settings" type="object">
+  Custom settings and configuration for the organization
+</ResponseField>
+
+<ResponseField name="created_at" type="timestamp">
+  When the organization was created
+</ResponseField>
+
+<ResponseField name="updated_at" type="timestamp">
+  When the organization was last updated
+</ResponseField>
+
+## Endpoints
+
+### List Organizations
+
+<Card title="GET /orgs" icon="list">
+  Retrieve all organizations. Super admins see all organizations, org admins only see their own.
+</Card>
+
+**Required Permission:** `org:read`
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/orgs \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "name": "Restaurante El Buen Sabor",
+      "logo_url": "https://example.com/logo.png",
+      "settings": {
+        "timezone": "America/Lima",
+        "currency": "PEN"
+      },
+      "created_at": "2024-01-15T10:00:00Z",
+      "updated_at": "2024-03-01T15:30:00Z"
+    }
+  ]
+}
+```
+
+### Get Organization
+
+<Card title="GET /orgs/:id" icon="building">
+  Retrieve a specific organization by ID
+</Card>
+
+**Required Permission:** `org:read`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Organization ID
+</ParamField>
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Restaurante El Buen Sabor",
+    "logo_url": "https://example.com/logo.png",
+    "settings": {
+      "timezone": "America/Lima",
+      "currency": "PEN"
+    },
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-03-01T15:30:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+```json
+// 403 Forbidden - Non-super admin accessing another org
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Sin acceso a esta organización"
+  }
+}
+
+// 404 Not Found
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Organización no encontrada"
+  }
+}
+```
+
+### Update Organization
+
+<Card title="PATCH /orgs/:id" icon="pen-to-square">
+  Update organization details and settings
+</Card>
+
+**Required Permission:** `org:update`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Organization ID
+</ParamField>
+
+**Body Parameters:**
+
+<ParamField body="name" type="string">
+  Organization name (2-255 characters)
+</ParamField>
+
+<ParamField body="logo_url" type="string" nullable>
+  URL to organization logo (must be valid URL)
+</ParamField>
+
+<ParamField body="settings" type="object">
+  Custom settings object with any key-value pairs
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/orgs/123e4567-e89b-12d3-a456-426614174000 \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Restaurante El Mejor Sabor",
+    "logo_url": "https://example.com/new-logo.png",
+    "settings": {
+      "timezone": "America/Lima",
+      "currency": "PEN",
+      "tax_included": true
+    }
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Restaurante El Mejor Sabor",
+    "logo_url": "https://example.com/new-logo.png",
+    "settings": {
+      "timezone": "America/Lima",
+      "currency": "PEN",
+      "tax_included": true
+    },
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-03-02T10:15:00Z"
+  }
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Branches" icon="code-branch" href="/api/organizations/branches">
+    Manage organization branches
+  </Card>
+  <Card title="Settings" icon="gear" href="/api/organizations/settings">
+    Configure organization settings
+  </Card>
+</CardGroup>

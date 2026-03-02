@@ -1,0 +1,320 @@
+---
+title: "Category Endpoints"
+description: "Create and manage menu categories to organize your menu items into logical groups."
+---
+
+## Category Object
+
+Categories organize menu items into groups like "Appetizers", "Main Courses", "Desserts", etc.
+
+<ResponseField name="id" type="string (uuid)">
+  Unique identifier for the category
+</ResponseField>
+
+<ResponseField name="branch_id" type="string (uuid)">
+  ID of the branch this category belongs to
+</ResponseField>
+
+<ResponseField name="organization_id" type="string (uuid)">
+  ID of the parent organization
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Category name (1-255 characters)
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional description (max 500 characters)
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  Optional category image URL
+</ResponseField>
+
+<ResponseField name="sort_order" type="integer">
+  Display order (default: 0, lower numbers appear first)
+</ResponseField>
+
+<ResponseField name="is_active" type="boolean">
+  Whether the category is visible to customers (default: true)
+</ResponseField>
+
+## List Categories
+
+<Card title="GET /menu/categories" icon="list">
+  Retrieve all categories for the current branch
+</Card>
+
+**Required Permission:** `menu:read`
+
+**Request:**
+
+```bash
+curl https://api.restai.com/v1/menu/categories \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
+      "branch_id": "550e8400-e29b-41d4-a716-446655440000",
+      "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+      "name": "Entradas",
+      "description": "Deliciosos aperitivos para comenzar tu comida",
+      "image_url": "https://example.com/images/entradas.jpg",
+      "sort_order": 0,
+      "is_active": true
+    },
+    {
+      "id": "b2c3d4e5-f6a7-5b6c-9d0e-1f2a3b4c5d6e",
+      "branch_id": "550e8400-e29b-41d4-a716-446655440000",
+      "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+      "name": "Platos Principales",
+      "description": "Nuestros mejores platos",
+      "image_url": "https://example.com/images/principales.jpg",
+      "sort_order": 1,
+      "is_active": true
+    },
+    {
+      "id": "c3d4e5f6-a7b8-6c7d-0e1f-2a3b4c5d6e7f",
+      "branch_id": "550e8400-e29b-41d4-a716-446655440000",
+      "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+      "name": "Postres",
+      "description": "Dulces delicias",
+      "image_url": null,
+      "sort_order": 2,
+      "is_active": true
+    }
+  ]
+}
+```
+
+## Create Category
+
+<Card title="POST /menu/categories" icon="plus">
+  Create a new menu category
+</Card>
+
+**Required Permission:** `menu:create`
+
+**Body Parameters:**
+
+<ParamField body="name" type="string" required>
+  Category name (1-255 characters)
+</ParamField>
+
+<ParamField body="description" type="string">
+  Category description (max 500 characters)
+</ParamField>
+
+<ParamField body="imageUrl" type="string">
+  URL to category image (must be valid URL)
+</ParamField>
+
+<ParamField body="sortOrder" type="integer" default="0">
+  Display order (min: 0)
+</ParamField>
+
+<ParamField body="isActive" type="boolean" default="true">
+  Whether category is visible to customers
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X POST https://api.restai.com/v1/menu/categories \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Bebidas",
+    "description": "Refrescantes bebidas frías y calientes",
+    "imageUrl": "https://example.com/images/bebidas.jpg",
+    "sortOrder": 3,
+    "isActive": true
+  }'
+```
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "d4e5f6a7-b8c9-7d8e-1f2a-3b4c5d6e7f8a",
+    "branch_id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Bebidas",
+    "description": "Refrescantes bebidas frías y calientes",
+    "image_url": "https://example.com/images/bebidas.jpg",
+    "sort_order": 3,
+    "is_active": true
+  }
+}
+```
+
+## Update Category
+
+<Card title="PATCH /menu/categories/:id" icon="pen-to-square">
+  Update an existing category. All fields are optional.
+</Card>
+
+**Required Permission:** `menu:update`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Category ID
+</ParamField>
+
+**Body Parameters (all optional):**
+
+<ParamField body="name" type="string">
+  Category name (1-255 characters)
+</ParamField>
+
+<ParamField body="description" type="string">
+  Category description (max 500 characters)
+</ParamField>
+
+<ParamField body="imageUrl" type="string">
+  URL to category image
+</ParamField>
+
+<ParamField body="sortOrder" type="integer">
+  Display order (min: 0)
+</ParamField>
+
+<ParamField body="isActive" type="boolean">
+  Whether category is visible to customers
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X PATCH https://api.restai.com/v1/menu/categories/d4e5f6a7-b8c9-7d8e-1f2a-3b4c5d6e7f8a \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Bebidas y Jugos",
+    "isActive": false
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "d4e5f6a7-b8c9-7d8e-1f2a-3b4c5d6e7f8a",
+    "branch_id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "name": "Bebidas y Jugos",
+    "description": "Refrescantes bebidas frías y calientes",
+    "image_url": "https://example.com/images/bebidas.jpg",
+    "sort_order": 3,
+    "is_active": false
+  }
+}
+```
+
+**Error Response:**
+
+```json
+// 404 Not Found
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Categoría no encontrada"
+  }
+}
+```
+
+## Delete Category
+
+<Card title="DELETE /menu/categories/:id" icon="trash">
+  Delete a category and all its menu items
+</Card>
+
+**Required Permission:** `menu:delete`
+
+**Path Parameters:**
+
+<ParamField path="id" type="string (uuid)" required>
+  Category ID
+</ParamField>
+
+**Request:**
+
+```bash
+curl -X DELETE https://api.restai.com/v1/menu/categories/d4e5f6a7-b8c9-7d8e-1f2a-3b4c5d6e7f8a \
+  -H "Authorization: Bearer <token>"
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Categoría eliminada"
+  }
+}
+```
+
+<Warning>
+  Deleting a category will cascade delete all menu items in that category due to foreign key constraints. This action cannot be undone.
+</Warning>
+
+## Sort Order
+
+Use the `sort_order` field to control the display order of categories:
+
+```json
+[
+  { "name": "Entradas", "sort_order": 0 },
+  { "name": "Platos Principales", "sort_order": 1 },
+  { "name": "Postres", "sort_order": 2 },
+  { "name": "Bebidas", "sort_order": 3 }
+]
+```
+
+<Tip>
+  Use increments of 10 or 100 for sort_order (0, 10, 20 or 0, 100, 200) to make it easier to insert new categories between existing ones.
+</Tip>
+
+## Active/Inactive Categories
+
+Use the `is_active` flag to temporarily hide categories without deleting them:
+
+```bash
+# Hide category from customers
+curl -X PATCH https://api.restai.com/v1/menu/categories/{id} \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "isActive": false }'
+
+# Show category again
+curl -X PATCH https://api.restai.com/v1/menu/categories/{id} \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "isActive": true }'
+```
+
+<Note>
+  Inactive categories and their items won't appear in customer-facing interfaces, but remain accessible via the admin API.
+</Note>
+
+## Best Practices
+
+1. **Keep names concise**: Category names should be short and clear (e.g., "Entradas", not "Entradas y Aperitivos Variados")
+2. **Use descriptions for detail**: Put longer explanations in the description field
+3. **Optimize images**: Use compressed, web-optimized images for faster loading
+4. **Logical ordering**: Order categories in the sequence customers typically order (starters → mains → desserts → drinks)
+5. **Consistent naming**: Use consistent capitalization and language across all categories

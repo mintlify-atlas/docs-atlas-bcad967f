@@ -1,0 +1,335 @@
+---
+title: Create Order
+description: Create a new order with menu items and modifiers
+---
+
+<RequestExample>
+```bash cURL
+curl -X POST https://api.restai.com/api/orders \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "dine_in",
+    "customerName": "John Doe",
+    "notes": "Extra napkins please",
+    "items": [
+      {
+        "menuItemId": "123e4567-e89b-12d3-a456-426614174000",
+        "quantity": 2,
+        "notes": "No onions",
+        "modifiers": [
+          {
+            "modifierId": "987fcdeb-51a2-43f7-9c8d-123456789abc"
+          }
+        ]
+      },
+      {
+        "menuItemId": "456e7890-e89b-12d3-a456-426614174001",
+        "quantity": 1
+      }
+    ],
+    "couponCode": "SUMMER20",
+    "redemptionId": "789fedcb-a123-45f6-9d8e-456789abcdef"
+  }'
+```
+</RequestExample>
+
+## POST /api/orders
+
+Creates a new order with one or more menu items. The order is automatically assigned an order number and calculates totals including tax and any applicable discounts.
+
+### Authentication
+
+Requires `orders:create` permission (waiter, cashier, branch_manager, org_admin).
+
+### Request Body
+
+<ParamField body="type" type="string" default="dine_in">
+  Order type. Options: `dine_in`, `takeout`, `delivery`
+</ParamField>
+
+<ParamField body="customerName" type="string">
+  Customer's name (optional for dine-in, recommended for takeout/delivery)
+</ParamField>
+
+<ParamField body="notes" type="string">
+  Special instructions or notes for the order (max 500 characters)
+</ParamField>
+
+<ParamField body="items" type="array" required>
+  Array of order items (minimum 1 item required)
+  
+  <Expandable title="Order Item Object">
+    <ParamField body="menuItemId" type="string" required>
+      UUID of the menu item
+    </ParamField>
+    
+    <ParamField body="quantity" type="integer" required>
+      Quantity to order (1-99)
+    </ParamField>
+    
+    <ParamField body="notes" type="string">
+      Special instructions for this item (max 500 characters)
+    </ParamField>
+    
+    <ParamField body="modifiers" type="array" default="[]">
+      Array of modifier objects
+      
+      <Expandable title="Modifier Object">
+        <ParamField body="modifierId" type="string" required>
+          UUID of the modifier to add
+        </ParamField>
+      </Expandable>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="couponCode" type="string">
+  Optional coupon code to apply discount (max 50 characters)
+</ParamField>
+
+<ParamField body="redemptionId" type="string">
+  UUID of a loyalty reward redemption to apply
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The created order object
+  
+  <Expandable title="Order Object">
+    <ResponseField name="id" type="string">
+      Order UUID
+    </ResponseField>
+    
+    <ResponseField name="organization_id" type="string">
+      Organization UUID
+    </ResponseField>
+    
+    <ResponseField name="branch_id" type="string">
+      Branch UUID
+    </ResponseField>
+    
+    <ResponseField name="table_session_id" type="string">
+      Table session UUID (null for non-table orders)
+    </ResponseField>
+    
+    <ResponseField name="customer_id" type="string">
+      Customer UUID (null for guest orders)
+    </ResponseField>
+    
+    <ResponseField name="order_number" type="string">
+      Human-readable order number (e.g., "ORD-001")
+    </ResponseField>
+    
+    <ResponseField name="type" type="string">
+      Order type: `dine_in`, `takeout`, or `delivery`
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Current order status: `pending`, `confirmed`, `preparing`, `ready`, `served`, `completed`, or `cancelled`
+    </ResponseField>
+    
+    <ResponseField name="customer_name" type="string">
+      Customer's name
+    </ResponseField>
+    
+    <ResponseField name="subtotal" type="integer">
+      Subtotal in cents (before tax and discounts)
+    </ResponseField>
+    
+    <ResponseField name="tax" type="integer">
+      Tax amount in cents
+    </ResponseField>
+    
+    <ResponseField name="discount" type="integer">
+      Discount amount in cents
+    </ResponseField>
+    
+    <ResponseField name="total" type="integer">
+      Total amount in cents (subtotal + tax - discount)
+    </ResponseField>
+    
+    <ResponseField name="notes" type="string">
+      Order notes
+    </ResponseField>
+    
+    <ResponseField name="inventory_deducted" type="boolean">
+      Whether inventory has been deducted for this order
+    </ResponseField>
+    
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of when the order was created
+    </ResponseField>
+    
+    <ResponseField name="updated_at" type="string">
+      ISO 8601 timestamp of last update
+    </ResponseField>
+    
+    <ResponseField name="items" type="array">
+      Array of order items
+      
+      <Expandable title="Order Item Object">
+        <ResponseField name="id" type="string">
+          Order item UUID
+        </ResponseField>
+        
+        <ResponseField name="order_id" type="string">
+          Parent order UUID
+        </ResponseField>
+        
+        <ResponseField name="menu_item_id" type="string">
+          Menu item UUID
+        </ResponseField>
+        
+        <ResponseField name="name" type="string">
+          Item name (snapshot at time of order)
+        </ResponseField>
+        
+        <ResponseField name="unit_price" type="integer">
+          Price per unit in cents
+        </ResponseField>
+        
+        <ResponseField name="quantity" type="integer">
+          Quantity ordered
+        </ResponseField>
+        
+        <ResponseField name="total" type="integer">
+          Item total in cents (unit_price × quantity)
+        </ResponseField>
+        
+        <ResponseField name="notes" type="string">
+          Item-specific notes
+        </ResponseField>
+        
+        <ResponseField name="status" type="string">
+          Item status: `pending`, `preparing`, `ready`, `served`, or `cancelled`
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Error Responses
+
+<ResponseField name="success" type="boolean">
+  `false` when an error occurs
+</ResponseField>
+
+<ResponseField name="error" type="object">
+  Error details
+  
+  <Expandable title="Error Object">
+    <ResponseField name="code" type="string">
+      Error code: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`
+    </ResponseField>
+    
+    <ResponseField name="message" type="string">
+      Human-readable error message
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "branch_id": "789e4567-e89b-12d3-a456-426614174111",
+    "table_session_id": null,
+    "customer_id": null,
+    "order_number": "ORD-00042",
+    "type": "dine_in",
+    "status": "pending",
+    "customer_name": "John Doe",
+    "subtotal": 3200,
+    "tax": 576,
+    "discount": 0,
+    "total": 3776,
+    "notes": "Extra napkins please",
+    "inventory_deducted": false,
+    "created_at": "2024-01-15T14:30:00.000Z",
+    "updated_at": "2024-01-15T14:30:00.000Z",
+    "items": [
+      {
+        "id": "660e8400-e29b-41d4-a716-446655440001",
+        "order_id": "550e8400-e29b-41d4-a716-446655440000",
+        "menu_item_id": "123e4567-e89b-12d3-a456-426614174000",
+        "name": "Cheeseburger",
+        "unit_price": 1200,
+        "quantity": 2,
+        "total": 2400,
+        "notes": "No onions",
+        "status": "pending"
+      },
+      {
+        "id": "770e8400-e29b-41d4-a716-446655440002",
+        "order_id": "550e8400-e29b-41d4-a716-446655440000",
+        "menu_item_id": "456e7890-e89b-12d3-a456-426614174001",
+        "name": "French Fries",
+        "unit_price": 800,
+        "quantity": 1,
+        "total": 800,
+        "notes": null,
+        "status": "pending"
+      }
+    ]
+  }
+}
+```
+
+## WebSocket Notification
+
+When an order is created, a WebSocket event is broadcast to:
+
+- `branch:{branchId}` - Notifies all branch staff
+- `branch:{branchId}:kitchen` - Updates kitchen display
+
+```json
+{
+  "type": "order:new",
+  "payload": {
+    "orderId": "550e8400-e29b-41d4-a716-446655440000",
+    "orderNumber": "ORD-00042",
+    "status": "pending",
+    "items": [
+      {
+        "id": "660e8400-e29b-41d4-a716-446655440001",
+        "name": "Cheeseburger",
+        "quantity": 2,
+        "status": "pending",
+        "notes": "No onions"
+      },
+      {
+        "id": "770e8400-e29b-41d4-a716-446655440002",
+        "name": "French Fries",
+        "quantity": 1,
+        "status": "pending",
+        "notes": null
+      }
+    ]
+  },
+  "timestamp": 1705330200000
+}
+```
+
+## Notes
+
+<Note>
+- All monetary values are in cents (e.g., $32.00 = 3200)
+- Order numbers are automatically generated and sequential per branch
+- Tax rate is configured per branch (default 18% for Peru)
+- For customer roles, `table_session_id` is automatically determined from active session
+- Orders with loyalty redemptions or coupons will have discounts applied automatically
+</Note>
+
+<Warning>
+Menu items must exist and be available at the branch. The system validates inventory and availability before creating the order.
+</Warning>

@@ -1,0 +1,334 @@
+---
+title: Customer Management
+description: Manage customer profiles, points balances, and loyalty transactions
+---
+
+## Create Customer
+
+Create a new customer or find existing customer by phone number.
+
+### Endpoint
+
+```
+POST /loyalty/customers
+```
+
+### Request Body
+
+<ParamField body="name" type="string" required>
+  Customer name (1-255 characters)
+</ParamField>
+
+<ParamField body="email" type="string">
+  Email address (must be valid email format)
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Phone number (max 20 characters). If provided, searches for existing customer with this phone
+</ParamField>
+
+<ParamField body="birthDate" type="string">
+  Birth date in ISO 8601 format (YYYY-MM-DD)
+</ParamField>
+
+### Behavior
+
+- If `phone` is provided and matches an existing customer, returns that customer (not a 409 conflict)
+- Automatically enrolls new customers in the active loyalty program
+- Sets initial tier to Bronze (0 points)
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="id" type="string">
+    Customer UUID
+  </ResponseField>
+  <ResponseField name="organization_id" type="string">
+    Organization UUID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Customer name
+  </ResponseField>
+  <ResponseField name="email" type="string">
+    Email address
+  </ResponseField>
+  <ResponseField name="phone" type="string">
+    Phone number
+  </ResponseField>
+  <ResponseField name="birth_date" type="string">
+    Birth date
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Creation timestamp
+  </ResponseField>
+  <ResponseField name="loyalty" type="object">
+    Loyalty enrollment details
+    <ResponseField name="id" type="string">
+      Loyalty record UUID
+    </ResponseField>
+    <ResponseField name="program_id" type="string">
+      Program UUID
+    </ResponseField>
+    <ResponseField name="points_balance" type="number">
+      Current points
+    </ResponseField>
+    <ResponseField name="total_points_earned" type="number">
+      Lifetime points earned
+    </ResponseField>
+    <ResponseField name="tier_id" type="string">
+      Current tier UUID
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/loyalty/customers \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "María García",
+    "email": "maria@example.com",
+    "phone": "+51987654321",
+    "birthDate": "1990-05-15"
+  }'
+```
+
+---
+
+## List Customers
+
+Retrieve customers with optional search and pagination.
+
+### Endpoint
+
+```
+GET /loyalty/customers
+```
+
+### Query Parameters
+
+<ParamField query="search" type="string">
+  Search in name, email, or phone (partial match)
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number (minimum: 1)
+</ParamField>
+
+<ParamField query="limit" type="number" default="20">
+  Items per page (1-100)
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="customers" type="array">
+    Array of customer records with loyalty info
+    <ResponseField name="id" type="string">
+      Customer UUID
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Customer name
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      Email
+    </ResponseField>
+    <ResponseField name="phone" type="string">
+      Phone
+    </ResponseField>
+    <ResponseField name="birth_date" type="string">
+      Birth date
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      Registration date
+    </ResponseField>
+    <ResponseField name="points_balance" type="number">
+      Current points
+    </ResponseField>
+    <ResponseField name="total_points_earned" type="number">
+      Lifetime points
+    </ResponseField>
+    <ResponseField name="tier_name" type="string">
+      Current tier name
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="pagination" type="object">
+    <ResponseField name="page" type="number">
+      Current page
+    </ResponseField>
+    <ResponseField name="limit" type="number">
+      Items per page
+    </ResponseField>
+    <ResponseField name="total" type="number">
+      Total customers
+    </ResponseField>
+    <ResponseField name="totalPages" type="number">
+      Total pages
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl "https://api.restai.app/v1/loyalty/customers?search=maria&page=1&limit=20" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Customer Details
+
+Retrieve a customer's full profile including loyalty info and recent transactions.
+
+### Endpoint
+
+```
+GET /loyalty/customers/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Customer UUID
+</ParamField>
+
+### Response
+
+Includes customer profile, loyalty enrollment, and last 10 transactions.
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/loyalty/customers/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Customer Transactions
+
+Retrieve paginated transaction history for a customer.
+
+### Endpoint
+
+```
+GET /loyalty/customers/:id/transactions
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Customer UUID
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="page" type="number" default="1">
+  Page number
+</ParamField>
+
+<ParamField query="limit" type="number" default="20">
+  Items per page (1-100)
+</ParamField>
+
+### Example Request
+
+```bash
+curl "https://api.restai.app/v1/loyalty/customers/550e8400-e29b-41d4-a716-446655440000/transactions?page=1&limit=20" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Delete Customer
+
+Permanently delete a customer and all related loyalty data.
+
+### Endpoint
+
+```
+DELETE /loyalty/customers/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Customer UUID
+</ParamField>
+
+### Behavior
+
+- Cascades to delete loyalty enrollment, transactions, and coupon assignments
+- Cannot be undone
+
+### Example Request
+
+```bash
+curl -X DELETE https://api.restai.app/v1/loyalty/customers/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Get Loyalty Statistics
+
+Get aggregate loyalty program statistics.
+
+### Endpoint
+
+```
+GET /loyalty/stats
+```
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <ResponseField name="totalCustomers" type="number">
+    Total customers in organization
+  </ResponseField>
+  
+  <ResponseField name="totalPointsBalance" type="number">
+    Total unredeemed points across all customers
+  </ResponseField>
+  
+  <ResponseField name="totalPointsEarned" type="number">
+    Total points earned all-time
+  </ResponseField>
+  
+  <ResponseField name="totalRedemptions" type="number">
+    Number of reward redemptions
+  </ResponseField>
+  
+  <ResponseField name="activeProgram" type="object">
+    Currently active program details (if any)
+    <ResponseField name="id" type="string">
+      Program UUID
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Program name
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/loyalty/stats \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```

@@ -1,0 +1,328 @@
+---
+title: Staff Management API
+description: Manage staff users, roles, branch assignments, and work shifts
+---
+
+The Staff API enables you to create and manage staff accounts, assign them to branches, control permissions via roles, and track work shifts.
+
+## Features
+
+- **User Management**: Create staff accounts with email/password authentication
+- **Role-Based Access**: Assign roles with specific permissions (admin, manager, cashier, waiter, kitchen)
+- **Branch Assignments**: Assign staff to one or more branches
+- **Shift Tracking**: Clock in/out functionality with shift history
+- **Password Management**: Change staff passwords
+- **Active/Inactive Status**: Enable or disable staff accounts
+
+## Authentication
+
+Requires authentication and permissions:
+
+- `staff:read` - View staff and shift data
+- `staff:create` - Create staff accounts and shifts
+- `staff:update` - Update staff details and close shifts
+
+## Base URL
+
+```
+https://api.restai.app/v1/staff
+```
+
+## Staff Roles
+
+- `org_admin` - Full organization access
+- `branch_manager` - Manage a specific branch
+- `cashier` - Process payments and orders
+- `waiter` - Take orders and serve customers
+- `kitchen` - View and update kitchen orders
+
+## Create Staff User
+
+Create a new staff member.
+
+### Endpoint
+
+```
+POST /staff
+```
+
+### Request Body
+
+<ParamField body="email" type="string" required>
+  Email address (must be unique)
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Password (minimum 8 characters)
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Full name (2-255 characters)
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  Role: `org_admin`, `branch_manager`, `cashier`, `waiter`, or `kitchen`
+</ParamField>
+
+<ParamField body="branchIds" type="array" required>
+  Array of branch UUIDs to assign (minimum 1)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/staff \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "carlos@example.com",
+    "password": "SecurePass123",
+    "name": "Carlos Ramirez",
+    "role": "waiter",
+    "branchIds": ["550e8400-e29b-41d4-a716-446655440000"]
+  }'
+```
+
+---
+
+## List Staff
+
+Retrieve all staff for the organization with their branch assignments.
+
+### Endpoint
+
+```
+GET /staff
+```
+
+### Query Parameters
+
+<ParamField query="includeInactive" type="boolean" default="false">
+  Set to `true` to include inactive users
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  Request success status
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of staff users
+  <ResponseField name="id" type="string">
+    User UUID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Full name
+  </ResponseField>
+  <ResponseField name="email" type="string">
+    Email address
+  </ResponseField>
+  <ResponseField name="role" type="string">
+    User role
+  </ResponseField>
+  <ResponseField name="isActive" type="boolean">
+    Active status
+  </ResponseField>
+  <ResponseField name="createdAt" type="string">
+    Creation timestamp
+  </ResponseField>
+  <ResponseField name="branches" type="array">
+    Assigned branches
+    <ResponseField name="id" type="string">
+      Branch UUID
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Branch name
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl https://api.restai.app/v1/staff \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Update Staff
+
+Update staff member details.
+
+### Endpoint
+
+```
+PATCH /staff/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  User UUID
+</ParamField>
+
+### Request Body
+
+All fields are optional:
+
+<ParamField body="name" type="string">
+  Full name (2-255 characters)
+</ParamField>
+
+<ParamField body="role" type="string">
+  New role
+</ParamField>
+
+<ParamField body="isActive" type="boolean">
+  Active status
+</ParamField>
+
+<ParamField body="branchIds" type="array">
+  Array of branch UUIDs (replaces existing assignments)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.restai.app/v1/staff/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "role": "cashier",
+    "branchIds": [
+      "660e8400-e29b-41d4-a716-446655440000",
+      "770e8400-e29b-41d4-a716-446655440000"
+    ]
+  }'
+```
+
+---
+
+## Change Password
+
+Update a staff member's password.
+
+### Endpoint
+
+```
+PATCH /staff/:id/password
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  User UUID
+</ParamField>
+
+### Request Body
+
+<ParamField body="password" type="string" required>
+  New password (minimum 8 characters)
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.restai.app/v1/staff/550e8400-e29b-41d4-a716-446655440000/password \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password": "NewSecurePass456"}'
+```
+
+---
+
+## Clock In (Create Shift)
+
+Create a new shift (clock in).
+
+### Endpoint
+
+```
+POST /staff/shifts
+```
+
+### Request Body
+
+<ParamField body="notes" type="string">
+  Optional notes (max 500 characters)
+</ParamField>
+
+### Behavior
+
+- Uses authenticated user's ID
+- Prevents creating multiple open shifts
+- Records start time automatically
+
+### Example Request
+
+```bash
+curl -X POST https://api.restai.app/v1/staff/shifts \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"notes": "Turno de tarde"}'
+```
+
+---
+
+## List Shifts
+
+Retrieve shift history for the branch.
+
+### Endpoint
+
+```
+GET /staff/shifts
+```
+
+### Query Parameters
+
+<ParamField query="startDate" type="string">
+  Filter shifts starting after this date (ISO 8601)
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  Filter shifts starting before this date (ISO 8601)
+</ParamField>
+
+### Response
+
+Returns up to 50 most recent shifts.
+
+### Example Request
+
+```bash
+curl "https://api.restai.app/v1/staff/shifts?startDate=2026-03-01" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Clock Out (End Shift)
+
+Close an open shift (clock out).
+
+### Endpoint
+
+```
+PATCH /staff/shifts/:id
+```
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Shift UUID
+</ParamField>
+
+### Behavior
+
+- Sets end_time to current timestamp
+- Returns error if shift is already closed
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.restai.app/v1/staff/shifts/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```

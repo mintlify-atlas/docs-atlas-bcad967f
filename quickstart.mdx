@@ -1,80 +1,337 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get RestAI running locally in under 5 minutes
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you begin, ensure you have the following installed:
 
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+<CardGroup cols={3}>
+  <Card title="Bun" icon="package">
+    Version 1.3 or higher
+  </Card>
+  <Card title="PostgreSQL" icon="database">
+    Version 17 (running locally)
+  </Card>
+  <Card title="Docker" icon="docker">
+    For running Redis
+  </Card>
 </CardGroup>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+If you don't have Bun installed, visit [bun.sh](https://bun.sh) and follow the installation instructions for your operating system.
 </Note>
+
+## Installation Steps
+
+<Steps>
+  <Step title="Clone the Repository">
+    Clone RestAI to your local machine:
+
+    ```bash
+    git clone <repo-url>
+    cd restai
+    ```
+  </Step>
+
+  <Step title="Install Dependencies">
+    Use Bun to install all workspace dependencies:
+
+    ```bash
+    bun install
+    ```
+
+    This will install dependencies for all apps and packages in the monorepo.
+  </Step>
+
+  <Step title="Configure Environment">
+    Copy the example environment file:
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    Edit `.env` with your configuration:
+
+    ```bash .env
+    # PostgreSQL (your local instance)
+    DATABASE_URL=postgresql://usuario:password@localhost:5432/restai
+
+    # Redis (via Docker)
+    REDIS_URL=redis://localhost:6379
+
+    # JWT Secrets (change in production)
+    JWT_SECRET=your-secure-secret-here
+    JWT_REFRESH_SECRET=another-different-secret-here
+
+    # API Configuration
+    API_PORT=3001
+    API_URL=http://localhost:3001
+
+    # Web App
+    NEXT_PUBLIC_API_URL=http://localhost:3001
+    ```
+
+    <Warning>
+    Change `JWT_SECRET` and `JWT_REFRESH_SECRET` to strong, random values in production.
+    </Warning>
+
+    Copy environment variables to individual apps:
+
+    ```bash
+    # Copy to API and database package
+    cp .env apps/api/.env
+    cp .env packages/db/.env
+
+    # Web app only needs API URL
+    echo "NEXT_PUBLIC_API_URL=http://localhost:3001" > apps/web/.env
+    ```
+  </Step>
+
+  <Step title="Start Redis">
+    Use Docker Compose to start Redis:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    This starts only Redis. PostgreSQL should already be running locally.
+
+    <Tip>
+    Verify Redis is running: `docker ps` should show a redis container.
+    </Tip>
+  </Step>
+
+  <Step title="Create Database">
+    Create the PostgreSQL database (if it doesn't exist):
+
+    ```bash
+    createdb restai
+    ```
+
+    Or using psql:
+
+    ```sql
+    CREATE DATABASE restai;
+    ```
+  </Step>
+
+  <Step title="Apply Database Schema">
+    Push the Drizzle schema to your database:
+
+    ```bash
+    bun run db:push
+    ```
+
+    This creates all tables, indexes, and relationships.
+  </Step>
+
+  <Step title="Load Demo Data (Optional)">
+    Seed the database with sample data:
+
+    ```bash
+    bun run db:seed
+    ```
+
+    This creates:
+    - A demo organization
+    - Sample categories and products
+    - Tables with QR codes
+    - An admin user account
+
+    <Note>
+    **Default Credentials**
+    - Email: `admin@restai.pe`
+    - Password: `admin12345`
+    </Note>
+  </Step>
+
+  <Step title="Start the Development Server">
+    Launch both API and web app:
+
+    ```bash
+    bun run dev
+    ```
+
+    Turborepo will start both applications in parallel:
+
+    | App | URL | Description |
+    |-----|-----|-------------|
+    | Web | http://localhost:3000 | Dashboard admin + customer flow |
+    | API | http://localhost:3001 | REST API + WebSocket |
+  </Step>
+</Steps>
+
+## Verify Installation
+
+<AccordionGroup>
+  <Accordion title="Test the API" icon="code">
+    Check if the API is running:
+
+    ```bash
+    curl http://localhost:3001/health
+    ```
+
+    You should see a success response:
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "status": "ok",
+        "timestamp": "2026-03-02T..."
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Access the Dashboard" icon="window">
+    1. Open http://localhost:3000 in your browser
+    2. Log in with the seed credentials:
+       - Email: `admin@restai.pe`
+       - Password: `admin12345`
+    3. You should see the RestAI dashboard
+  </Accordion>
+
+  <Accordion title="Test WebSocket Connection" icon="bolt">
+    The WebSocket server runs on the same port as the API:
+
+    ```
+    ws://localhost:3001/ws
+    ```
+
+    The web app automatically connects when viewing real-time features like the kitchen display.
+  </Accordion>
+</AccordionGroup>
+
+## What's Next?
+
+<CardGroup cols={2}>
+  <Card title="Explore the Features" icon="compass" href="/features/multi-tenant">
+    Learn about menu management, orders, and settings
+  </Card>
+  <Card title="API Documentation" icon="book" href="/api/auth/overview">
+    Understand authentication and available endpoints
+  </Card>
+  <Card title="Core Features" icon="wrench" href="/features/multi-tenant">
+    Configure organization settings, branches, and users
+  </Card>
+  <Card title="Deploy to Production" icon="rocket" href="/deployment/docker">
+    Deploy RestAI using Docker or your preferred platform
+  </Card>
+</CardGroup>
+
+## Available Scripts
+
+Here are the most useful commands for development:
+
+<CodeGroup>
+
+```bash Development
+# Start both API and Web in dev mode
+bun run dev
+
+# Build for production
+bun run build
+
+# Run linting
+bun run lint
+```
+
+```bash Database
+# Push schema changes to database
+bun run db:push
+
+# Generate migration files
+bun run db:generate
+
+# Run pending migrations
+bun run db:migrate
+
+# Seed database with demo data
+bun run db:seed
+
+# Open Drizzle Studio (database explorer)
+bun run db:studio
+```
+
+```bash Docker
+# Start Redis
+docker compose up -d
+
+# Stop all services
+docker compose down
+
+# View logs
+docker compose logs -f
+```
+
+</CodeGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Database connection failed" icon="triangle-exclamation">
+    **Error:** `Database connection failed` or `ECONNREFUSED`
+
+    **Solutions:**
+    - Verify PostgreSQL is running: `pg_isready`
+    - Check your `DATABASE_URL` in `.env`
+    - Ensure the database exists: `psql -l | grep restai`
+    - Verify credentials match your PostgreSQL setup
+  </Accordion>
+
+  <Accordion title="Redis connection error" icon="triangle-exclamation">
+    **Error:** `Redis connection failed`
+
+    **Solutions:**
+    - Check if Redis container is running: `docker ps`
+    - Start Redis: `docker compose up -d`
+    - Verify `REDIS_URL` in `.env` is `redis://localhost:6379`
+  </Accordion>
+
+  <Accordion title="Port already in use" icon="triangle-exclamation">
+    **Error:** `EADDRINUSE: address already in use :::3000` or `:::3001`
+
+    **Solutions:**
+    - Find the process: `lsof -i :3000` or `lsof -i :3001`
+    - Kill the process: `kill -9 <PID>`
+    - Or change the port in `.env`
+  </Accordion>
+
+  <Accordion title="Bun command not found" icon="triangle-exclamation">
+    **Error:** `bun: command not found`
+
+    **Solutions:**
+    - Install Bun: `curl -fsSL https://bun.sh/install | bash`
+    - Restart your terminal
+    - Verify installation: `bun --version`
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+If you encounter issues not listed here, check the [GitHub Issues](https://github.com/yourusername/restai/issues) or open a new issue.
+</Tip>
+
+## Next Steps
+
+Now that RestAI is running, you can:
+
+<Steps>
+  <Step title="Create Your Organization">
+    Register a new organization at http://localhost:3000/register
+  </Step>
+  <Step title="Set Up Your Menu">
+    Add categories, items, and modifiers in the menu management section
+  </Step>
+  <Step title="Configure Tables">
+    Create tables with QR codes for customer access
+  </Step>
+  <Step title="Test Customer Flow">
+    Scan a QR code and place a test order
+  </Step>
+  <Step title="Explore Features">
+    Try the POS system, kitchen display, and reports
+  </Step>
+</Steps>
