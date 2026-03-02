@@ -1,0 +1,179 @@
+{
+  "projectType": "saas",
+  "projectName": "RestAI",
+  "projectDescription": "Multi-tenant restaurant management system with POS, kitchen operations, QR ordering, and real-time updates",
+  "theme": "maple",
+  "primaryColor": "#ea580c",
+  "lightColor": "#fb923c",
+  "darkColor": "#c2410c",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/multi-tenant",
+              "features/qr-ordering",
+              "features/pos-system",
+              "features/kitchen-management",
+              "features/inventory-tracking",
+              "features/payments",
+              "features/loyalty-program",
+              "features/reporting"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/environment-variables",
+              "deployment/database-setup",
+              "deployment/security"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/monorepo-structure",
+              "architecture/database-schema",
+              "architecture/realtime-websockets"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/auth/overview",
+              "api/auth/login",
+              "api/auth/register",
+              "api/auth/refresh-token"
+            ]
+          },
+          {
+            "group": "Organizations & Branches",
+            "pages": [
+              "api/organizations/overview",
+              "api/organizations/branches",
+              "api/organizations/settings"
+            ]
+          },
+          {
+            "group": "Menu Management",
+            "pages": [
+              "api/menu/overview",
+              "api/menu/categories",
+              "api/menu/items",
+              "api/menu/modifiers"
+            ]
+          },
+          {
+            "group": "Orders & Kitchen",
+            "pages": [
+              "api/orders/overview",
+              "api/orders/create",
+              "api/orders/update-status",
+              "api/kitchen/overview"
+            ]
+          },
+          {
+            "group": "Tables & Customer Flow",
+            "pages": [
+              "api/tables/overview",
+              "api/tables/sessions",
+              "api/customer/join-session",
+              "api/customer/request-access"
+            ]
+          },
+          {
+            "group": "Payments & Invoices",
+            "pages": [
+              "api/payments/overview",
+              "api/payments/process",
+              "api/invoices/overview"
+            ]
+          },
+          {
+            "group": "Inventory",
+            "pages": [
+              "api/inventory/overview",
+              "api/inventory/items",
+              "api/inventory/deductions"
+            ]
+          },
+          {
+            "group": "Loyalty & Coupons",
+            "pages": [
+              "api/loyalty/overview",
+              "api/loyalty/customers",
+              "api/coupons/overview"
+            ]
+          },
+          {
+            "group": "Staff & Reports",
+            "pages": [
+              "api/staff/overview",
+              "api/reports/overview"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-tenant organization management with branches",
+    "QR code-based customer ordering system",
+    "Point of Sale (POS) for staff orders",
+    "Real-time kitchen Kanban board via WebSockets",
+    "Inventory tracking with automatic deductions",
+    "Payment processing and invoice generation",
+    "Customer loyalty program and coupons",
+    "Comprehensive reporting and analytics",
+    "Role-based access control for staff",
+    "Cloudflare R2 integration for product images"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "POST /api/auth/register",
+    "POST /api/auth/refresh",
+    "GET /api/orgs",
+    "GET /api/branches",
+    "GET /api/menu/categories",
+    "GET /api/menu/items",
+    "POST /api/orders",
+    "GET /api/orders",
+    "PATCH /api/orders/:id/status",
+    "GET /api/kitchen/orders",
+    "GET /api/tables",
+    "POST /api/tables/sessions",
+    "POST /api/customer/join",
+    "POST /api/customer/request-access",
+    "GET /api/customer/menu",
+    "POST /api/payments",
+    "GET /api/invoices",
+    "GET /api/inventory/items",
+    "POST /api/inventory/deductions",
+    "GET /api/loyalty/customers",
+    "POST /api/loyalty/points",
+    "GET /api/coupons",
+    "GET /api/staff",
+    "GET /api/reports/sales",
+    "GET /api/settings",
+    "POST /api/uploads",
+    "WebSocket /ws (real-time kitchen & order updates)"
+  ]
+}
